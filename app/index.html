@@ -1619,6 +1619,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
       }
       const o = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(o.error || "Auto-timing failed.");
+      narr.voiced = true; // it had a voice to time against, so a saved video shouldn't keep that voice under yours
       if (hasWords) {
         const prev = current;
         await saveBody(current, o.text); current = { ...current, body: o.text };
@@ -1887,7 +1888,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
       id: Date.now(), n, title, dur: Date.now() - recStart, blob, url: URL.createObjectURL(blob), ext,
       filename: `${title.replace(/[\\/:*?"<>|]+/g, "").slice(0, 60)} - ${audioOnly ? "narration" : "take"} ${n}${secOf ? ` - section ${p2(secOf.n)}` : ""} - ${stamp(new Date(recStart))}.${ext}`,
       flubs, words: timeline, scriptId: current && !current.local ? current.id : null, saved: false, kept: false, remoteId: null, inFolder: false,
-      narration: audioOnly && narr ? { video: narr.name, videoUrl: narr.url, videoFile: narr.file || null, link: narr.remote ? narr.url : null, startMs: narrStartMs, section: secOf } : null,
+      narration: audioOnly && narr ? { video: narr.name, videoUrl: narr.url, videoFile: narr.file || null, link: narr.remote ? narr.url : null, startMs: narrStartMs, section: secOf, voiced: !!(narr.voiced || current?.source === "auto-time") } : null,
     };
     if (t.narration) stopMic();
     takes.push(t); renderTakes();
@@ -1988,14 +1989,18 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     return [...parts.values()];
   }
   let merging = null;
+  // A video that already has a voice on it (an AI voiceover) loses its own sound by default, or you'd hear both voices.
+  const keepSoundFor = t => t.keepSound ?? (t.narration?.voiced ? false : S.mergeSound);
   function mergeUi(t) {
     const b = $("#rv-merge"), bed = $("#rv-bed"), on = reviewing === t && !!t?.narration;
     b.hidden = bed.hidden = !on; if (!on) return;
     const busy = merging?.take === t;
     b.disabled = bed.disabled = !!merging;
     b.textContent = busy ? `Making the video… ${Math.round(merging.p * 100)}%` : "Save video with voice";
-    bed.textContent = S.mergeSound ? "Video's sound: kept" : "Video's sound: removed";
-    bed.title = "Whether the saved video keeps its own sound (music, effects) under your voice, or has your voice alone.";
+    const keep = keepSoundFor(t), auto = t.narration.voiced && t.keepSound == null;
+    bed.textContent = keep ? "Video's sound: kept" : auto ? "Video's sound: removed (it already has a voice)" : "Video's sound: removed";
+    bed.title = auto ? "This video already has a voice on it, so the saved video has your voice alone. Switch to kept to have the video's own sound under yours."
+      : "Whether the saved video keeps its own sound (music, effects) under your voice, or has your voice alone.";
   }
   async function mergeTake(t, file = null) {
     if (merging) return toast("Still making the last video.", null, 3000);
@@ -2019,7 +2024,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
       const webm = /webm|matroska/i.test(video.type) || /\.(webm|mkv)$/i.test(video.name || t.narration.video || "");
       name += webm ? ".webm" : ".mp4";
       if (takesDir) writable = await (await takesDir.getFileHandle(name, { create: true })).createWritable();
-      const out = await merge({ video, webm, parts: parts.map(o => ({ blob: voice(o), startMs: o.narration.startMs })), keepSound: S.mergeSound, writable,
+      const out = await merge({ video, webm, parts: parts.map(o => ({ blob: voice(o), startMs: o.narration.startMs })), keepSound: keepSoundFor(t), writable,
         onProgress: p => { if (merging && p > merging.p) { merging.p = p; mergeUi(t); } } });
       const filename = name;
       if (writable) {
@@ -2085,9 +2090,9 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
   function renderTakes() {
     showBackButton();
     $("#takes-box").hidden = !takes.length;
-    $("#takes").innerHTML = takes.map(t => `<div class="take${t.saved ? " saved" : ""}" data-take="${t.id}">
+    $("#takes").innerHTML = takes.slice().reverse().map(t => `<div class="take${t.saved ? " saved" : ""}" data-take="${t.id}">
       <button class="star${t.kept ? " on" : ""}" data-take-star title="${t.kept ? "Keeper" : "Mark as a keeper"}">${t.kept ? "★" : "☆"}</button>
-      <span class="tt">${t.narration ? "Narration" : "Take"} ${t.n}${t.narration?.section ? ` · section ${t.narration.section.n}` : ""} · ${esc(t.title)}<small>${clock(t.dur)}${t.flubs.length ? ` · ${t.flubs.length} ⚑` : ""}</small></span>
+      <span class="tt">${t.narration ? "Narration" : "Take"} ${t.n}${t.narration?.section ? ` · section ${t.narration.section.n}` : ""} · ${esc(t.title)}<small>${new Date(t.id).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · ${clock(t.dur)}${t.flubs.length ? ` · ${t.flubs.length} ⚑` : ""}</small></span>
       <button data-take-play>Review</button>${t.narration ? `<button data-take-merge title="Save the video with this voice on it">Video</button>` : ""}<button class="dl" data-take-dl>${t.inFolder ? "In folder ✓" : t.saved ? "Saved ✓" : "Download"}</button><button data-take-del aria-label="Delete take">✕</button></div>`).join("");
   }
   $("#takes").addEventListener("click", e => {
@@ -2841,7 +2846,7 @@ The reply includes a "url" — share it with me.`;
     "takes-folder": pickFolder,
     "rv-keep": () => { const t = reviewing; if (t) keepTake(t); closeReview(); if (t?.narration && !t.merged && !merging) toast("Kept. Want the video with your voice on it?", () => mergeTake(t), 9000, "Save video"); },
     "rv-merge": () => { if (reviewing) mergeTake(reviewing); },
-    "rv-bed": () => { S.mergeSound = !S.mergeSound; save(); mergeUi(reviewing); },
+    "rv-bed": () => { const t = reviewing; if (!t) return; t.keepSound = !keepSoundFor(t); if (!t.narration?.voiced) { S.mergeSound = t.keepSound; save(); } mergeUi(t); },
     "rv-discard": () => { if (reviewing && confirm("Discard this take?" + (reviewing.inFolder ? " The file is removed from your folder too." : ""))) { discardTake(reviewing); closeReview(); } },
     "rv-retake": () => { const sn = reviewing?.narration?.section; closeReview(); if (sn && timed()) { narrSec = sn.n - 1; syncSections(); } else restart(); startRec(); },
     "rv-next": () => { const sn = reviewing?.narration?.section; if (reviewing) keepTake(reviewing); closeReview(); if (sn) goToPart(sn.n); },

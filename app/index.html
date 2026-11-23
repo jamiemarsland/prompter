@@ -154,6 +154,8 @@ body.has-script #home-btn, body.narrating #home-btn { display: inline-flex; }
 #narr-seek:disabled { opacity: .4; cursor: default; }
 #narr-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .85; }
 #narr-time { font-variant-numeric: tabular-nums; }
+#narr-wrap .narr-bar select { height: 26px; padding: 0 6px; border: 0; border-radius: 8px; background: rgba(255,255,255,.16); color: #fff; font: inherit; cursor: pointer; }
+#narr-wrap .narr-bar select option { color: #111; }
 #narr-wrap .narr-bar button { height: 26px; padding: 0 9px; border: 0; border-radius: 8px; background: rgba(255,255,255,.16); color: #fff; font: inherit; cursor: pointer; }
 body.narrating { --guide: 16%; --guide-vh: calc((100vh - 68px - 38vh) * .16); }
 body.narrating #stage { top: calc(68px + 38vh); }
@@ -570,7 +572,7 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: 11.5px; background: r
 </div>
 <div id="narr-wrap" hidden>
   <video id="narr-video" muted playsinline preload="auto"></video>
-  <div class="narr-bar"><input type="range" id="narr-seek" min="0" max="1000" value="0" step="1" aria-label="Position in the video" title="Drag to move through the video; the script follows"><span id="narr-name"></span><span id="narr-sec" hidden><button data-act="sec-prev" title="Previous section ([)" aria-label="Previous section">‹</button><b id="narr-sec-label"></b><button data-act="sec-next" title="Next section (])" aria-label="Next section">›</button><button data-act="sec-scope" id="narr-scope" title="Record the whole video in one take, or just this section"></button></span><button data-act="narr-auto" id="narr-auto" title="Listen to the video's voiceover and time the script to it" hidden>✨ Auto-time</button><button data-act="narr-play" id="narr-play" title="Watch the video without recording (P)">▶ Play</button><button data-act="narr-back" id="narr-back" title="Play your latest take over the video (B)" hidden>▶ Hear take</button><span id="narr-time">0:00</span><button data-act="narr-sound" id="narr-sound" title="Hear the video's own sound while you record (wear headphones)">Sound off</button><button data-act="narr-pick" title="Use a different video">Change</button><button data-act="narr-close" title="Remove the video">✕</button></div>
+  <div class="narr-bar"><input type="range" id="narr-seek" min="0" max="1000" value="0" step="1" aria-label="Position in the video" title="Drag to move through the video; the script follows"><span id="narr-name"></span><span id="narr-sec" hidden><button data-act="sec-prev" title="Previous section ([)" aria-label="Previous section">‹</button><b id="narr-sec-label"></b><button data-act="sec-next" title="Next section (])" aria-label="Next section">›</button><select id="narr-len" title="How much each take records"><option value="line">Record: line by line</option><option value="short">Record: short sections (~10s)</option><option value="long">Record: long sections (~30s)</option><option value="whole">Record: whole video</option></select></span><button data-act="narr-auto" id="narr-auto" title="Listen to the video's voiceover and time the script to it" hidden>✨ Auto-time</button><button data-act="narr-play" id="narr-play" title="Watch the video without recording (P)">▶ Play</button><button data-act="narr-back" id="narr-back" title="Play your latest take over the video (B)" hidden>▶ Hear take</button><span id="narr-time">0:00</span><button data-act="narr-sound" id="narr-sound" title="Hear the video's own sound while you record (wear headphones)">Sound off</button><button data-act="narr-pick" title="Use a different video">Change</button><button data-act="narr-close" title="Remove the video">✕</button></div>
 </div>
 <input type="file" id="narr-file" accept="video/*" hidden>
 <div id="narr-menu" class="glass" role="menu" hidden>
@@ -777,6 +779,9 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
   // Line width used to be in em, which scaled with the text and ran off the screen. It's now a share of the screen.
   if (!S.widthPct) { S.measure = 90; S.widthPct = true; }
   const save = () => store.set("settings", S);
+  // How much one take records: a line, a short (~10s) or long (~30s) section, or the whole video.
+  if (!S.secLen) S.secLen = S.narrOneSec === false ? "whole" : "short";
+  const oneSec = () => S.secLen !== "whole";
   const resets = []; // { btn, keys }: the Reset buttons in settings
 
   function applySettings() {
@@ -827,6 +832,13 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
   $("#s-lang").value = S.lang;
   $("#s-lang").addEventListener("change", e => { S.lang = e.target.value; save(); applySettings(); if (recog) { stopVoice(); if (playing) startVoice(); } });
 
+  $("#narr-len").addEventListener("change", e => {
+    if (recorder || recCountdown) { e.target.value = S.secLen; return toast("Stop recording first.", null, 3000); }
+    S.secLen = e.target.value; save(); syncSections();
+    const n = timed() ? parts().length : 0;
+    toast(S.secLen === "whole" ? "Record runs from here to the end of the video." :
+      `${n ? `${n} section${n === 1 ? "" : "s"}. ` : ""}Record does one, then stops. ‹ › pick the section.`, null, 3500);
+  });
   // A "Reset" next to each setting, shown once it's been changed from the default.
   function addReset(keys, where, before, sync) {
     const btn = document.createElement("button");
@@ -878,7 +890,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
   const SEC_CUE = new RegExp(`^\\[${TIME}(?:\\s*[-–]\\s*${TIME})?\\]`), PACE_CUE = new RegExp(`^\\[${TIME}\\]$`);
   const tsec = (m, sec) => +m * 60 + +sec;
   let sections = []; // { el, from, to, start, end, pace } in seconds of video time
-  let narrSec = 0, secRun = null, narrTakeSec = null, paceEl = null, paceIdx = null;
+  let narrSec = 0, secRun = null, narrTakeSec = null, narrTakePart = 0, paceEl = null, paceIdx = null;
   // A script can carry the video it narrates, as a paragraph on its own: [video: https://example.com/film.mp4]
   const VIDEO_CUE = /^\[video:\s*(https?:\/\/[^\s\]]+)\s*\]$/i;
   let scriptVideo = null;
@@ -1353,15 +1365,51 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
   // Where a one-section take stops: a beat after the section's end, or where the next one starts.
   const secStop = i => (sections[i].end != null ? sections[i].end + 1.5 : sections[i + 1] ? sections[i + 1].start : Infinity);
   const timed = () => !!narr && sections.length > 0;
-  // Where a section's recording stops: a beat after its own end, or where the next section starts.
+  // Sections to record: timed lines grouped into takes of about the chosen length, broken at the longest pauses
+  // so a section never ends mid-thought. Each is [first line, last line]. "line" and "whole" step line by line.
+  const SEC_TARGET = { short: 10, long: 30 };
+  const lineEnd = i => sections[i].end ?? sections[i + 1]?.start ?? (narrVideo.duration || sections[i].start + 3);
+  let partsCache = null;
+  function parts() {
+    const T = SEC_TARGET[S.secLen];
+    if (partsCache && partsCache.secs === sections && partsCache.T === T) return partsCache.list;
+    const n = sections.length, list = [];
+    if (!T) for (let i = 0; i < n; i++) list.push([i, i]);
+    else {
+      let a = 0;
+      while (a < n) {
+        const t0 = sections[a].start;
+        if (lineEnd(n - 1) - t0 <= T * 1.5) { list.push([a, n - 1]); break; }
+        let best = -1, bestScore = -Infinity;
+        for (let b = a; b < n - 1; b++) {
+          const d = lineEnd(b) - t0;
+          if (d > T * 1.6 && best >= 0) break;
+          if (d < T * 0.6 && b < n - 2 && lineEnd(b + 1) - t0 <= T * 1.6) continue;
+          if (lineEnd(n - 1) - lineEnd(b) < T * 0.6) { if (best < 0) best = n - 1; break; } // no scrap left at the end
+          const score = (sections[b + 1].start - lineEnd(b)) - 0.06 * Math.abs(d - T);
+          if (score > bestScore) { bestScore = score; best = b; }
+          if (d > T * 1.6) break;
+        }
+        if (best < 0) best = a;
+        list.push([a, best]); a = best + 1;
+      }
+    }
+    partsCache = { secs: sections, T, list };
+    return list;
+  }
+  const partAt = line => { const ps = parts(); let p = 0; while (ps[p + 1] && ps[p + 1][0] <= line) p++; return p; };
+  function goToPart(p) { const ps = parts(); goToSection(ps[Math.max(0, Math.min(ps.length - 1, p))][0]); }
   function syncSections() {
     const on = timed();
     $("#narr-sec").hidden = !on; document.body.classList.toggle("timed", on);
     if (!on) return;
     narrSec = Math.max(0, Math.min(sections.length - 1, narrSec));
-    $("#narr-sec-label").textContent = `${narrSec + 1} of ${sections.length} · ${clock(sections[narrSec].start * 1000)}`;
-    $("#narr-scope").textContent = S.narrOneSec ? "Record: this section" : "Record: whole video";
-    sections.forEach((sc, k) => sc.el?.classList.toggle("sec-current", k === narrSec));
+    const ps = parts(), p = partAt(narrSec), [a, b] = ps[p];
+    $("#narr-sec-label").textContent = `${p + 1} of ${ps.length} · ${clock(sections[a].start * 1000)}`;
+    $("#narr-len").value = S.secLen;
+    // The whole section you're on stays bright; in whole-video mode, the line.
+    const bright = S.secLen === "whole" ? [narrSec, narrSec] : [a, b];
+    sections.forEach((sc, k) => sc.el?.classList.toggle("sec-current", k >= bright[0] && k <= bright[1]));
   }
   // Script ⇄ video: a word's moment in the video, and the word due at a moment, from section cues and pace marks.
   function pacePts(k) {
@@ -1433,10 +1481,10 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
         if (left <= 0) { secRun.started = true; $("#countdown").classList.remove("show"); if (words.length) { placeAt(sections[secRun.i].from); play({ now: true }); } }
         else if (Math.ceil(left) !== secRun.n && left <= NARR_PRE) popCount((secRun.n = Math.ceil(left)));
       }
-      if (S.narrOneSec) { if (secRun.started && t >= secStop(secRun.i)) stopRec(); }
+      if (secRun.stopAt != null && secRun.started && t >= secRun.stopAt) stopRec();
       else {
-        // Whole video: recording runs on through every section until the video ends or you stop it.
-        let k = secRun.i; while (sections[k + 1] && t >= sections[k + 1].start - 0.3) k++;
+        // Line by line through the take; a whole-video take runs on until the video ends or you stop it.
+        let k = secRun.i; while (sections[k + 1] && (secRun.last == null || k < secRun.last) && t >= sections[k + 1].start - 0.3) k++;
         if (k !== secRun.i) { secRun.i = narrSec = k; syncSections(); }
       }
     }
@@ -1707,7 +1755,8 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     narrTakeSec = null;
     if (timed()) {
       // Back up a few seconds before the cue and wait for the picture to get there, so the voice lines up with it.
-      narrTakeSec = narrSec; syncSections();
+      if (oneSec()) narrSec = parts()[partAt(narrSec)][0];
+      narrTakeSec = narrSec; narrTakePart = partAt(narrSec); syncSections();
       const from = Math.max(0, sections[narrSec].start - 0.15);
       narrVideo.pause();
       if (Math.abs(narrVideo.currentTime - from) > 0.05) {
@@ -1719,7 +1768,10 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
       recCountdown = null;
       if (narr) {
         // From the top unless you've moved the video on; the start point is saved so an editor can line the voice up.
-        if (narrTakeSec != null) secRun = { i: narrTakeSec, started: false, n: 0 };
+        if (narrTakeSec != null) {
+          const last = oneSec() ? parts()[narrTakePart][1] : null;
+          secRun = { i: narrTakeSec, started: false, n: 0, last, stopAt: last == null ? null : secStop(last) };
+        }
         else if (narrVideo.ended || narrVideo.currentTime >= (narrVideo.duration || Infinity) - 0.5) narrVideo.currentTime = 0;
         narrStartMs = Math.round(narrVideo.currentTime * 1000);
         try { recorder = new MediaRecorder(micStream, { mimeType: audioMime(), audioBitsPerSecond: 192_000 }); }
@@ -1829,7 +1881,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     const type = (recChunks[0]?.type || (audioOnly ? audioMime() : recMime()) || "video/webm").split(";")[0];
     const blob = new Blob(recChunks, { type });
     const title = current?.title || "Take", n = takes.length + 1;
-    const secOf = audioOnly && narr && narrTakeSec != null && sections[narrTakeSec] ? { n: narrTakeSec + 1, of: sections.length, cueMs: Math.round(sections[narrTakeSec].start * 1000) } : null;
+    const secOf = audioOnly && narr && narrTakeSec != null && sections[narrTakeSec] ? { n: narrTakePart + 1, of: parts().length, cueMs: Math.round(sections[narrTakeSec].start * 1000), lines: oneSec() ? parts()[narrTakePart].map(x => x + 1) : undefined } : null;
     const ext = audioOnly ? (type.includes("mp4") ? "m4a" : "webm") : type.includes("mp4") ? "mp4" : "webm";
     const t = {
       id: Date.now(), n, title, dur: Date.now() - recStart, blob, url: URL.createObjectURL(blob), ext,
@@ -2011,7 +2063,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
       reviewAudio.src = takeAudio(t); v.muted = !S.narrSound; v.volume = 0.6; v.src = t.narration.videoUrl; v.currentTime = t.narration.startMs / 1000;
     } else { reviewAudio.removeAttribute("src"); v.muted = false; v.volume = 1; v.src = t.url; v.currentTime = 0; }
     const sn = t.narration?.section;
-    $("#rv-next").hidden = !(S.narrOneSec && sn && timed() && sn.n < sections.length);
+    $("#rv-next").hidden = !(oneSec() && sn && timed() && sn.n < sn.of);
     v.play().catch(() => {});
     $("#rv-title").textContent = `${t.narration ? "Narration" : "Take"} ${t.n}${sn ? ` · section ${sn.n} of ${sn.of}` : ""} · ${t.title}`;
     $("#rv-meta").textContent = `${clock(t.dur)}${t.flubs.length ? ` · ${t.flubs.length} flub${t.flubs.length > 1 ? "s" : ""} marked` : ""}`;
@@ -2761,13 +2813,12 @@ The reply includes a "url" — share it with me.`;
     "narr-file": () => { $("#narr-menu").hidden = true; $("#narr-file").click(); },
     "narr-link": () => pasteVideoLink(),
     "narr-close": closeNarration,
-    "sec-prev": () => goToSection(narrSec - 1),
-    "sec-next": () => goToSection(narrSec + 1),
+    "sec-prev": () => goToPart(partAt(narrSec) - (S.secLen !== "whole" && narrSec !== parts()[partAt(narrSec)][0] ? 0 : 1)),
+    "sec-next": () => goToPart(partAt(narrSec) + 1),
     "narr-play": () => togglePreview(),
     "narr-back": () => togglePlayback(),
     "narr-auto": () => runAutoTime(),
     "rv-enh": () => { if (!reviewing?.enhanced) return; S.hearOriginal = !S.hearOriginal; save(); swapTakeAudio(reviewing); enhanceUi(reviewing); },
-    "sec-scope": () => { S.narrOneSec = !S.narrOneSec; save(); syncSections(); toast(S.narrOneSec ? "Record does just this section, then stops. ‹ › pick the section." : "Record runs from this section to the end of the video.", null, 3500); },
     "narr-sound": () => { S.narrSound = !S.narrSound; save(); applyNarrSound(); if (S.narrSound) toast("Wear headphones, so the video's sound isn't recorded with your voice.", null, 4500); },
     flub: markFlub,
     popout: popOut,
@@ -2793,7 +2844,7 @@ The reply includes a "url" — share it with me.`;
     "rv-bed": () => { S.mergeSound = !S.mergeSound; save(); mergeUi(reviewing); },
     "rv-discard": () => { if (reviewing && confirm("Discard this take?" + (reviewing.inFolder ? " The file is removed from your folder too." : ""))) { discardTake(reviewing); closeReview(); } },
     "rv-retake": () => { const sn = reviewing?.narration?.section; closeReview(); if (sn && timed()) { narrSec = sn.n - 1; syncSections(); } else restart(); startRec(); },
-    "rv-next": () => { const sn = reviewing?.narration?.section; if (reviewing) keepTake(reviewing); closeReview(); if (sn) goToSection(sn.n); },
+    "rv-next": () => { const sn = reviewing?.narration?.section; if (reviewing) keepTake(reviewing); closeReview(); if (sn) goToPart(sn.n); },
     "cam-off": stopCam,
     "cam-view": () => { const v = S.camView || "corner"; S.camView = CAM_VIEWS[(CAM_VIEWS.indexOf(v) + 1) % CAM_VIEWS.length]; save(); applyCamView(); },
     create: async () => {
@@ -2870,7 +2921,7 @@ The reply includes a "url" — share it with me.`;
     else if (k === "ArrowDown") { e.preventDefault(); S.mode === "auto" ? setSpeed(S.speed - 1) : nudge(1); }
     else if (k === "ArrowLeft") nudge(-1);
     else if (k === "ArrowRight") nudge(1);
-    else if (timed() && (k === "[" || k === "]")) goToSection(narrSec + (k === "]" ? 1 : -1));
+    else if (timed() && (k === "[" || k === "]")) actions[k === "]" ? "sec-next" : "sec-prev"]();
     else if (k === "Home") restart();
     else if (k === "v") setMode(S.mode === "voice" ? "auto" : "voice");
     else if (k === "m") actions.mirror();

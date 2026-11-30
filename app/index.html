@@ -2034,7 +2034,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
         const put = async (name, b) => { const fh = await takesDir.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(b); await w.close(); };
         await put(t.filename, blob);
         if (t.enhanced) await put(t.enhanced.filename, t.enhanced.blob);
-        if (t.narration) await writeNotes(t).catch(() => {});
+        if (t.narration || t.guide) await writeNotes(t).catch(() => {});
         t.saved = t.inFolder = true; renderTakes(); report(t);
         if (reviewing === t) reviewWhere(t);
       } catch (e) { toast("Couldn't save to your takes folder: " + e.message, null, 5000); }
@@ -2078,6 +2078,17 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
   async function writeNotes(t) {
     const fh = await takesDir.getFileHandle(t.filename.replace(/\.[^.]+$/, "") + ".json", { create: true });
     const w = await fh.createWritable();
+    if (t.guide) {
+      // Film me: a camera take recorded against a guide video, so an editor can line the two up.
+      const g = t.guide, sc = g.section;
+      await w.write(JSON.stringify({ video: t.filename, ...(t.enhanced ? { video_enhanced: t.enhanced.filename, enhanced_loudness_lufs: t.enhanced.after } : {}),
+        guide_video: g.video, guide_start_ms: g.startMs, duration_ms: t.dur,
+        ...(g.link ? { guide_video_url: g.link } : {}),
+        ...(sc ? { section: sc.n, sections: sc.of, section_cue_ms: sc.cueMs } : {}),
+        note: "Camera take (picture and voice) filmed while the guide video played muted. Its first frame lines up with guide_start_ms in the guide video. Flub and word times are from the start of this take.",
+        flubs: t.flubs, words: t.words }, null, 2));
+      return w.close();
+    }
     const sc = t.narration.section;
     await w.write(JSON.stringify({ audio: t.filename, ...(t.enhanced ? { audio_enhanced: t.enhanced.filename, enhanced_loudness_lufs: t.enhanced.after } : {}), video: t.narration.video, video_start_ms: t.narration.startMs, duration_ms: t.dur,
       ...(t.narration.link ? { video_url: t.narration.link } : {}),
@@ -2222,7 +2233,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
   }
   function reviewWhere(t) {
     $("#rv-dl").hidden = !!t.inFolder; $("#rv-dl").textContent = t.saved ? "⬇ Download again" : "⬇ Download";
-    $("#rv-where").textContent = (t.inFolder ? `Saved in your “${takesDir.name}” folder as ${t.filename}${t.narration ? ", with a notes file saying where it starts in the video" : ""}.` : `Keep downloads it as ${t.filename}.`)
+    $("#rv-where").textContent = (t.inFolder ? `Saved in your “${takesDir.name}” folder as ${t.filename}${t.narration || t.guide ? ", with a notes file saying where it starts in the video" : ""}.` : `Keep downloads it as ${t.filename}.`)
       + (t.narration ? ` It's your voice only, starting at ${clock(t.narration.startMs)} in ${t.narration.video}.` : "")
       + (t.guide ? ` It's you on camera, filmed from ${clock(t.guide.startMs)} in ${t.guide.video} (the guide video isn't in it).` : "")
       + (t.enhanced ? (t.inFolder ? ` The enhanced version is beside it as ${t.enhanced.filename}.` : " Keep downloads the enhanced version.") : "")

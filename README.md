@@ -41,7 +41,7 @@ In a timed script the script and the video stay together while you're getting re
 
 ### Film yourself with the video as a guide
 
-Press **📷 Film me** in the video bar to film yourself instead of recording a voiceover. The camera comes on, and Record then takes a normal camera take (camera and mic, with your chosen format and look) while the video plays muted above the script as a guide. Timed sections work as for voiceovers: Record counts you in, starts the video at the section's cue and stops a beat after the section ends, and the take's file name says which section it starts at ("Take - take 3 - section 02 - …"). The guide video is never recorded into the take; its sound is muted while you film so it can't get into your mic. The take's `get_take` details name the guide video and where in it the take starts. Press Film me again to go back to voiceovers. The setting is remembered.
+Press **📷 Film me** in the video bar to film yourself instead of recording a voiceover. The camera comes on with its setup screen (16:9 or 9:16 Shorts, look, camera, mic), and Record then takes a normal camera take (camera and mic, with your chosen format and look) while the video plays muted above the script as a guide. Timed sections work as for voiceovers: Record counts you in, starts the video at the section's cue and stops a beat after the section ends, and the take's file name says which section it starts at ("Take - take 3 - section 02 - …"). The guide video is never recorded into the take; its sound is muted while you film so it can't get into your mic. The take's `get_take` details name the guide video and where in it the take starts. Press Film me again to go back to voiceovers. The setting is remembered.
 
 ### Auto-time
 

@@ -1513,8 +1513,8 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
   async function toggleFilmMe() {
     if (recorder || recCountdown) return toast("Stop recording first.", null, 3000);
     S.filmMe = !S.filmMe; save();
-    if (S.filmMe) { if (!(await startCam())) { S.filmMe = false; save(); } else toast("Record now films you. The video plays muted as a guide and isn't recorded.", null, 5000); }
-    else if (narr) { stopCam(); stopMic(); }
+    if (S.filmMe) { if (!(await startCam())) { S.filmMe = false; save(); } else { setCamSetup(true); toast("Record now films you. The video plays muted as a guide and isn't recorded.", null, 5000); } }
+    else if (narr) { setCamSetup(false); stopCam(); stopMic(); }
     applyFilmMe(); applyNarrSound();
   }
 
@@ -1799,7 +1799,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
   $("#q-look").innerHTML = Object.entries(LOOKS).map(([k, [name]]) => `<option value="${k}">${name}</option>`).join("");
   const lookCss = () => (LOOKS[S.camLook] || LOOKS.natural)[1];
   const shortFmt = () => S.camFmt === "short";
-  function setCamSetup(on) { document.body.classList.toggle("cam-setup", !!(on && camStream && !narr && !recorder)); applyCamView(); }
+  function setCamSetup(on) { document.body.classList.toggle("cam-setup", !!(on && camStream && (!narr || camTake()) && !recorder)); applyCamView(); }
   async function openCamSetup() { if (await startCam()) setCamSetup(true); }
   $("#cam-setup").addEventListener("click", e => {
     const f = e.target.closest("[data-camfmt]"); if (!f) return;
@@ -2998,7 +2998,7 @@ The reply includes a "url" — share it with me.`;
     "rv-discard": () => { if (reviewing && confirm("Discard this take?" + (reviewing.inFolder ? " The file is removed from your folder too." : ""))) { discardTake(reviewing); closeReview(); } },
     "rv-retake": () => { const sn = reviewing?.narration?.section; closeReview(); if (sn && timed()) { narrSec = sn.n - 1; syncSections(); } else restart(); startRec(); },
     "rv-next": () => { const sn = reviewing?.section; if (reviewing) keepTake(reviewing); closeReview(); if (sn) goToPart(sn.n); },
-    "cam-off": stopCam,
+    "cam-off": () => { stopCam(); if (narr && S.filmMe) { S.filmMe = false; save(); applyFilmMe(); applyNarrSound(); } },
     "cam-view": () => { const v = S.camView || "corner"; S.camView = CAM_VIEWS[(CAM_VIEWS.indexOf(v) + 1) % CAM_VIEWS.length]; save(); applyCamView(); },
     create: async () => {
       try {

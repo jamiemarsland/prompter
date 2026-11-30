@@ -186,6 +186,24 @@ body.cam-behind #cam-wrap { inset: 0; width: auto; aspect-ratio: auto; border-ra
 body.cam-behind #cam-wrap video { opacity: .38; }
 body.cam-behind #cam-wrap .cam-btns { top: auto; bottom: 96px; right: 16px; }
 body.cam-hidden #cam-wrap { width: 0; height: 0; border: 0; box-shadow: none; }
+/* Shorts: the preview shows exactly the vertical 9:16 crop that gets recorded. */
+body.cam-short #cam-wrap { aspect-ratio: 9 / 16; width: min(150px, 26vw); }
+body.cam-behind.cam-short #cam-wrap { inset: 0 auto; left: 50%; transform: translateX(-50%); width: auto; height: 100%; aspect-ratio: 9 / 16; }
+/* Camera setup: before you record, the preview goes big and the choices sit underneath it. */
+body.cam-setup #cam-wrap { top: 70px; bottom: auto; left: 50%; right: auto; transform: translateX(-50%); width: auto; height: calc(100vh - 250px); max-width: calc(100vw - 32px); aspect-ratio: 16 / 9; z-index: 44; }
+body.cam-setup.cam-short #cam-wrap { aspect-ratio: 9 / 16; }
+body.cam-setup #cam-wrap .cam-btns { display: none; }
+body.cam-setup #stage { opacity: .1; }
+#cam-setup { display: none; position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 46; flex-wrap: wrap; justify-content: center; align-items: center;
+  gap: 8px; padding: 8px; border-radius: 16px; width: max-content; max-width: calc(100vw - 24px); }
+body.cam-setup #cam-setup { display: flex; }
+#cam-setup select { height: 36px; padding: 0 10px; width: auto; max-width: 180px; }
+#cam-setup .cseg { display: flex; padding: 3px; border-radius: 11px; background: rgba(127,127,127,.18); }
+#cam-setup .cseg button { height: 30px; padding: 0 11px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: 600 13px Inter, system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+#cam-setup .cseg button.on { background: var(--accent); color: #fff; }
+#q-rec { height: 36px; gap: 8px; background: #ff4d4d; color: #fff; white-space: nowrap; }
+#q-rec .rec-dot { width: 10px; height: 10px; border-radius: 50%; background: #fff; }
+#cam-setup .q-off { height: 36px; width: 36px; padding: 0; }
 #rec-pill {
   position: fixed; top: 66px; left: 50%; transform: translateX(-50%); z-index: 45; display: flex; align-items: center; gap: 8px;
   padding: 7px 13px; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff; font: 600 13px/1 Inter, sans-serif;
@@ -439,7 +457,8 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: 11.5px; background: r
   :root { --size: 38px; }
   #dock { gap: 2px; padding: 5px; border-radius: 18px; left: 12px; right: 12px; transform: none; max-width: none; flex-wrap: wrap; justify-content: center; }
   .idle #dock { transform: translateY(20px); }
-  #heard, #cam-wrap { bottom: 136px; }
+  #heard, #cam-wrap, #cam-setup { bottom: 136px; }
+  body.cam-setup #cam-wrap { height: calc(100vh - 330px); }
   .hide-sm { display: none !important; }
   .seg button { padding: 0 9px; }
   #speed .val { min-width: 54px; }
@@ -569,6 +588,14 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: 11.5px; background: r
     <button data-act="cam-view" title="Preview: corner / behind text / hidden" aria-label="Change preview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg></button>
     <button data-act="cam-off" title="Turn camera off" aria-label="Turn camera off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
+</div>
+<div id="cam-setup" class="glass" aria-label="Camera setup">
+  <div class="cseg" id="q-fmt" role="group" aria-label="Format"><button data-camfmt="wide" title="Landscape, for YouTube">16:9</button><button data-camfmt="short" title="Vertical, for YouTube Shorts, Reels and TikTok">9:16 Shorts</button></div>
+  <select class="field" id="q-look" title="Colour look, baked into the video" aria-label="Look"></select>
+  <select class="field" id="q-cam" title="Camera" aria-label="Camera"></select>
+  <select class="field" id="q-mic" title="Microphone" aria-label="Microphone"></select>
+  <button class="btn" id="q-rec" data-act="record" title="Start recording (R)"><span class="rec-dot"></span>Record</button>
+  <button class="btn q-off" data-act="cam-off" title="Turn camera off" aria-label="Turn camera off"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
 </div>
 <div id="narr-wrap" hidden>
   <video id="narr-video" muted playsinline preload="auto"></video>
@@ -733,6 +760,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
       <button class="btn" data-act="rv-enh" id="rv-enh" hidden></button>
       <button class="btn" data-act="rv-bed" id="rv-bed" hidden></button>
       <button class="btn" data-act="rv-merge" id="rv-merge" hidden title="Makes a copy of the video with your voice on it. The picture is copied untouched.">Save video with voice</button>
+      <button class="btn" data-act="rv-dl" id="rv-dl">⬇ Download</button>
       <button class="btn" data-act="rv-discard">Discard</button>
       <button class="btn solid" data-act="rv-retake">Retake</button>
       <button class="btn primary" data-act="rv-keep" style="height:44px">★ Keep</button>
@@ -1173,6 +1201,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
       ? devs.map(d => `<option value="${esc(d.deviceId)}">${esc(d.label)}</option>`).join("")
       : '<option value="__ask">Show my microphones…</option>');
     $("#s-mic").value = named && devs.some(d => d.deviceId === S.mic) ? S.mic : "";
+    $("#q-mic").innerHTML = $("#s-mic").innerHTML.replace("System default", "Default mic"); $("#q-mic").value = $("#s-mic").value;
   }
   $("#s-mic").addEventListener("change", async e => {
     if (e.target.value === "__ask") {
@@ -1182,6 +1211,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     }
     S.mic = e.target.value; save();
     if (wantVoice) { stopVoice(); startVoice(); }
+    restartCam();
   });
   navigator.mediaDevices?.addEventListener?.("devicechange", listMics);
   let heardTimer;
@@ -1340,7 +1370,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
 
   // ---------- Camera & recording ----------
   // Takes live in memory (as Blobs) until downloaded; leaving the page with unsaved takes asks first.
-  let camStream = null, recorder = null, recChunks = [], recStart = 0, recTimer = null, recCountdown = null;
+  let recShort = false, camStream = null, recorder = null, recChunks = [], recStart = 0, recTimer = null, recCountdown = null;
   // Narration: a video from your own disk plays muted above the script while only your voice is recorded.
   let micStream = null, narrStartMs = 0;
   const narrVideo = $("#narr-video");
@@ -1733,8 +1763,68 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
   const clock = ms => { const t = Math.round(ms / 1000); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); };
 
   function applyCamView() {
-    const v = S.camView || "corner", b = document.body.classList;
-    b.toggle("cam-behind", !!camStream && v === "behind"); b.toggle("cam-hidden", !!camStream && v === "hidden");
+    const v = S.camView || "corner", b = document.body.classList, setup = b.contains("cam-setup");
+    b.toggle("cam-behind", !!camStream && !setup && v === "behind"); b.toggle("cam-hidden", !!camStream && !setup && v === "hidden");
+    b.toggle("cam-short", shortFmt());
+    $("#cam").style.filter = lookCss() === "none" ? "" : lookCss();
+    $$("#q-fmt [data-camfmt]").forEach(x => x.classList.toggle("on", x.dataset.camfmt === (shortFmt() ? "short" : "wide")));
+    $("#q-look").value = LOOKS[S.camLook] ? S.camLook : "natural";
+  }
+  // Colour looks. The preview shows them live and the same filter is painted into every recorded frame.
+  const LOOKS = {
+    natural: ["Look: natural", "none"],
+    warm: ["Look: warm", "sepia(.2) saturate(1.15) contrast(1.04) brightness(1.03)"],
+    bright: ["Look: bright", "brightness(1.12) contrast(1.03) saturate(1.06)"],
+    punchy: ["Look: punchy", "contrast(1.16) saturate(1.3)"],
+    cool: ["Look: cool", "hue-rotate(-8deg) saturate(.92) contrast(1.06) brightness(1.02)"],
+    film: ["Look: film", "contrast(1.1) saturate(.8) sepia(.15) brightness(.97)"],
+    mono: ["Look: black & white", "grayscale(1) contrast(1.15)"],
+  };
+  $("#q-look").innerHTML = Object.entries(LOOKS).map(([k, [name]]) => `<option value="${k}">${name}</option>`).join("");
+  const lookCss = () => (LOOKS[S.camLook] || LOOKS.natural)[1];
+  const shortFmt = () => S.camFmt === "short";
+  function setCamSetup(on) { document.body.classList.toggle("cam-setup", !!(on && camStream && !narr && !recorder)); applyCamView(); }
+  async function openCamSetup() { if (await startCam()) setCamSetup(true); }
+  $("#cam-setup").addEventListener("click", e => {
+    const f = e.target.closest("[data-camfmt]"); if (!f) return;
+    S.camFmt = f.dataset.camfmt; save(); applyCamView();
+  });
+  $("#q-look").addEventListener("change", e => { S.camLook = e.target.value; save(); applyCamView(); });
+  $("#q-cam").addEventListener("change", e => { $("#s-cam").value = e.target.value; $("#s-cam").dispatchEvent(new Event("change")); });
+  $("#q-mic").addEventListener("change", e => { $("#s-mic").value = e.target.value; $("#s-mic").dispatchEvent(new Event("change")); });
+
+  // What actually gets recorded. Straight from the camera unless it needs a vertical crop or a look,
+  // in which case each frame is painted onto a canvas first (Shorts come out at 1080×1920).
+  let camOut = null;
+  function recStream() {
+    const look = lookCss();
+    if (!shortFmt() && look === "none") return camStream;
+    const v = $("#cam"), st = camStream.getVideoTracks()[0]?.getSettings() || {};
+    const sw = v.videoWidth || st.width || 1280, sh = v.videoHeight || st.height || 720;
+    let sx = 0, sy = 0, cw = sw, ch = sh, ow = sw, oh = sh;
+    if (shortFmt()) {
+      if (sw / sh > 9 / 16) { cw = Math.round(sh * 9 / 16); sx = Math.round((sw - cw) / 2); } else { ch = Math.round(sw * 16 / 9); sy = Math.round((sh - ch) / 2); }
+      ow = 1080; oh = 1920;
+    }
+    const c = document.createElement("canvas"); c.width = ow; c.height = oh;
+    const ctx = c.getContext("2d");
+    if (look !== "none" && !("filter" in ctx)) toast("This browser can't paint the look into the video, so it's recorded natural. Chrome and Edge can.", null, 6000);
+    let alive = true;
+    const draw = () => {
+      if (!alive) return;
+      if (v.readyState >= 2) { ctx.filter = look; ctx.drawImage(v, sx, sy, cw, ch, 0, 0, ow, oh); }
+      setTimeout(draw, 1000 / 30);
+    };
+    draw();
+    const vt = c.captureStream(30).getVideoTracks();
+    const me = { stop: () => { alive = false; vt.forEach(t => t.stop()); if (camOut === me) camOut = null; } };
+    camOut = me;
+    return new MediaStream([...vt, ...camStream.getAudioTracks()]);
+  }
+  async function restartCam() {
+    if (!camStream || recorder) return;
+    camStream.getTracks().forEach(t => t.stop()); camStream = null;
+    await startCam(); applyCamView();
   }
   async function startCam() {
     if (camStream) return true;
@@ -1751,12 +1841,13 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
       toast(why, null, 7000); return false;
     }
     $("#cam").srcObject = camStream; $("#cam-wrap").hidden = false;
-    applyCamView(); listCams();
+    applyCamView(); listCams(); listMics();
     return true;
   }
   function stopCam() {
     if (recorder) stopRec();
     camStream?.getTracks().forEach(t => t.stop()); camStream = null;
+    document.body.classList.remove("cam-setup");
     $("#cam").srcObject = null; $("#cam-wrap").hidden = true; applyCamView();
   }
 
@@ -1765,6 +1856,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     if (takesDir && !(await folderReady())) toast("No access to your takes folder, so takes will download instead.", null, 4000);
     stopPreview(); stopPlayback();
     if (narr ? !(await startMic()) : !(await startCam())) return;
+    setCamSetup(false);
     if (playing) pause();
     narrTakeSec = null;
     if (timed()) {
@@ -1792,9 +1884,10 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
         catch { recorder = new MediaRecorder(micStream); }
         narrVideo.play().catch(() => {});
       } else {
-      const mimeType = recMime();
-      try { recorder = new MediaRecorder(camStream, { mimeType, videoBitsPerSecond: 8_000_000 }); }
-      catch { recorder = new MediaRecorder(camStream); }
+      const mimeType = recMime(), src = recStream();
+      recShort = shortFmt();
+      try { recorder = new MediaRecorder(src, { mimeType, videoBitsPerSecond: 8_000_000 }); }
+      catch { recorder = new MediaRecorder(src); }
       }
       recChunks = [];
       recorder.ondataavailable = e => e.data.size && recChunks.push(e.data);
@@ -1825,6 +1918,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     if (!recorder) return;
     if (playing) pause();
     recorder.stop(); recorder = null; clearInterval(logTimer);
+    { const o = camOut; if (o) setTimeout(o.stop, 300); } // let the last frames reach the recorder
     secRun = null; $("#countdown").classList.remove("show");
     clearInterval(recTimer); $("#rec-pill").hidden = true;
     if (narr) narrVideo.pause();
@@ -1899,7 +1993,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     const ext = audioOnly ? (type.includes("mp4") ? "m4a" : "webm") : type.includes("mp4") ? "mp4" : "webm";
     const t = {
       id: Date.now(), n, title, dur: Date.now() - recStart, blob, url: URL.createObjectURL(blob), ext,
-      filename: `${title.replace(/[\\/:*?"<>|]+/g, "").slice(0, 60)} - ${audioOnly ? "narration" : "take"} ${n}${secOf ? ` - section ${p2(secOf.n)}` : ""} - ${stamp(new Date(recStart))}.${ext}`,
+      filename: `${title.replace(/[\\/:*?"<>|]+/g, "").slice(0, 60)} - ${audioOnly ? "narration" : recShort ? "short" : "take"} ${n}${secOf ? ` - section ${p2(secOf.n)}` : ""} - ${stamp(new Date(recStart))}.${ext}`,
       flubs, words: timeline, scriptId: current && !current.local ? current.id : null, saved: false, kept: false, remoteId: null, inFolder: false,
       narration: audioOnly && narr ? { video: narr.name, videoUrl: narr.play || narr.url, videoFile: narr.file || null, link: narr.remote ? narr.url : null, startMs: narrStartMs, section: secOf, voiced: !!(narr.voiced || current?.source === "auto-time") } : null,
     };
@@ -2091,12 +2185,13 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     $("#review").classList.add("open"); wake();
   }
   function reviewWhere(t) {
+    $("#rv-dl").hidden = !!t.inFolder; $("#rv-dl").textContent = t.saved ? "⬇ Download again" : "⬇ Download";
     $("#rv-where").textContent = (t.inFolder ? `Saved in your “${takesDir.name}” folder as ${t.filename}${t.narration ? ", with a notes file saying where it starts in the video" : ""}.` : `Keep downloads it as ${t.filename}.`)
       + (t.narration ? ` It's your voice only, starting at ${clock(t.narration.startMs)} in ${t.narration.video}.` : "")
       + (t.enhanced ? (t.inFolder ? ` The enhanced version is beside it as ${t.enhanced.filename}.` : " Keep downloads the enhanced version.") : "")
       + (key ? " Your AI can find it with the get_take tool." : "");
   }
-  function closeReview() { rv.pause(); reviewAudio.pause(); $("#review").classList.remove("open"); reviewing = null; }
+  function closeReview() { rv.pause(); reviewAudio.pause(); $("#review").classList.remove("open"); reviewing = null; setCamSetup(true); }
   $("#rv-flubs").addEventListener("click", e => { const b = e.target.closest("[data-seek]"); if (b) { const v = $("#review-video"); v.currentTime = +b.dataset.seek; v.play().catch(() => {}); } });
   $("#review").addEventListener("click", e => { if (e.target.id === "review") closeReview(); });
 
@@ -2127,10 +2222,11 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput" && d.label);
     $("#s-cam").innerHTML = '<option value="">Default camera</option>' + cams.map(d => `<option value="${esc(d.deviceId)}">${esc(d.label)}</option>`).join("");
     $("#s-cam").value = cams.some(d => d.deviceId === S.cam) ? S.cam : "";
+    $("#q-cam").innerHTML = $("#s-cam").innerHTML; $("#q-cam").value = $("#s-cam").value;
   }
   $("#s-cam").addEventListener("change", async e => {
     S.cam = e.target.value; save();
-    if (camStream && !recorder) { stopCam(); startCam(); }
+    restartCam();
   });
 
   // ---------- Inbox (server) ----------
@@ -2824,7 +2920,7 @@ The reply includes a "url" — share it with me.`;
       location.href = "mailto:?subject=" + encodeURIComponent("My Prompter link") + "&body=" + encodeURIComponent(body);
       markSaved();
     },
-    record: () => (recorder || recCountdown ? stopRec() : startRec()),
+    record: () => (recorder || recCountdown ? stopRec() : !narr && !camStream ? openCamSetup() : startRec()),
     narrate: () => { $("#narr-link-form").hidden = true; $("#narr-menu").hidden = !$("#narr-menu").hidden; },
     home: () => goHome(),
     "narr-pick": () => { $("#narr-link-form").hidden = true; $("#narr-menu").hidden = !$("#narr-menu").hidden; },
@@ -2860,6 +2956,7 @@ The reply includes a "url" — share it with me.`;
     "rv-keep": () => { const t = reviewing; if (t) keepTake(t); closeReview(); if (t?.narration && !t.merged && !merging) toast("Kept. Want the video with your voice on it?", () => mergeTake(t), 9000, "Save video"); },
     "rv-merge": () => { if (reviewing) mergeTake(reviewing); },
     "rv-bed": () => { const t = reviewing; if (!t) return; t.keepSound = !keepSoundFor(t); if (!t.narration?.voiced) { S.mergeSound = t.keepSound; save(); } mergeUi(t); },
+    "rv-dl": () => { const t = reviewing; if (t) { downloadTake(t); reviewWhere(t); toast(`Downloading <b>${esc(t.enhanced ? t.enhanced.filename : t.filename)}</b>.`, null, 5000); } },
     "rv-discard": () => { if (reviewing && confirm("Discard this take?" + (reviewing.inFolder ? " The file is removed from your folder too." : ""))) { discardTake(reviewing); closeReview(); } },
     "rv-retake": () => { const sn = reviewing?.narration?.section; closeReview(); if (sn && timed()) { narrSec = sn.n - 1; syncSections(); } else restart(); startRec(); },
     "rv-next": () => { const sn = reviewing?.narration?.section; if (reviewing) keepTake(reviewing); closeReview(); if (sn) goToPart(sn.n); },

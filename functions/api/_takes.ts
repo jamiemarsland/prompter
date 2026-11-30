@@ -5,6 +5,8 @@ export interface TakeDetail {
   words?: [number, string][]; // [ms from start, word] as the prompter followed the script
   // An audio-only voiceover recorded over this video. `section` is set when it covers one timed section of the script.
   narration?: { video: string; enhanced?: string; video_url?: string; start_ms: number; section?: number; sections?: number; section_cue_ms?: number };
+  // A camera take filmed while this video played muted as a guide. The video is not in the take.
+  guide?: { video: string; video_url?: string; start_ms: number; section?: number; sections?: number; section_cue_ms?: number };
 }
 
 const MAX_DETAIL = 400_000;
@@ -19,8 +21,12 @@ export function cleanTake(o: any) {
         ...(str(o.narration.enhanced, 255) ? { enhanced: str(o.narration.enhanced, 255) } : {}),
         ...(/^https?:\/\//i.test(str(o.narration.video_url, 2000)) ? { video_url: str(o.narration.video_url, 2000) } : {}),
         ...(num(o.narration.section) ? { section: num(o.narration.section), sections: num(o.narration.sections), section_cue_ms: num(o.narration.section_cue_ms) } : {}) } : undefined;
-  let detail = JSON.stringify({ flubs, words, narration });
-  if (detail.length > MAX_DETAIL) detail = JSON.stringify({ flubs, words: [], narration });
+  const g = o?.guide && typeof o.guide === "object" && !narration ? o.guide : null;
+  const guide = g ? { video: str(g.video, 255), start_ms: num(g.start_ms),
+        ...(/^https?:\/\//i.test(str(g.video_url, 2000)) ? { video_url: str(g.video_url, 2000) } : {}),
+        ...(num(g.section) ? { section: num(g.section), sections: num(g.sections), section_cue_ms: num(g.section_cue_ms) } : {}) } : undefined;
+  let detail = JSON.stringify({ flubs, words, narration, guide });
+  if (detail.length > MAX_DETAIL) detail = JSON.stringify({ flubs, words: [], narration, guide });
   return {
     script_id: str(o?.script_id, 40) || null,
     title: str(o?.title, 120) || "Take",
@@ -52,6 +58,7 @@ export function describeTake(t: any, full: boolean) {
     d.narration ? `Narration: an audio-only voiceover recorded while the video "${d.narration.video}" played muted. It starts at ${clock(d.narration.start_ms)} into that video, so place the audio there. ${d.narration.video_url ? `The video was played from this link: ${d.narration.video_url}` : "The video is the user's own file, probably in the same folder or where they keep their recordings."} Flub and word times below are from the start of the audio. A notes file with the same name ending .json sits beside the audio when it was saved to a folder.` : "",
     d.narration?.enhanced ? `Enhanced audio: "${d.narration.enhanced}" sits beside it, with noise removed, the voice evened out and loudness set to -16 LUFS. Use the enhanced file unless the user asks for the original; both start at the same moment.` : "",
     d.narration?.section ? `Section: this take starts at section ${d.narration.section} of ${d.narration.sections} in the script, whose cue is ${clock(d.narration.section_cue_ms || 0)} in the video.` : "",
+    d.guide ? `Guide video: a camera take filmed while the video "${d.guide.video}" played muted as a guide (the guide is not in the take). The take starts at ${clock(d.guide.start_ms)} into that video${d.guide.section ? `, at section ${d.guide.section} of ${d.guide.sections} (cue ${clock(d.guide.section_cue_ms || 0)})` : ""}.${d.guide.video_url ? ` The video was played from this link: ${d.guide.video_url}` : ""}` : "",
     t.script_id ? `Script id: ${t.script_id}` : "",
     flubs.length ? `Flubs marked: ${flubs.length}` : "No flubs marked.",
   ].filter(Boolean);

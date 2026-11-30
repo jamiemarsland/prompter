@@ -39,6 +39,10 @@ Once you've recorded a take, **Hear take** (or B) in the same bar plays your lat
 
 In a timed script the script and the video stay together while you're getting ready: scroll the words (or use the arrow keys) and the video jumps to that moment; drag the bar under the video and the words jump to what's due then.
 
+### Film yourself with the video as a guide
+
+Press **📷 Film me** in the video bar to film yourself instead of recording a voiceover. The camera comes on, and Record then takes a normal camera take (camera and mic, with your chosen format and look) while the video plays muted above the script as a guide. Timed sections work as for voiceovers: Record counts you in, starts the video at the section's cue and stops a beat after the section ends, and the take's file name says which section it starts at ("Take - take 3 - section 02 - …"). The guide video is never recorded into the take; its sound is muted while you film so it can't get into your mic. The take's `get_take` details name the guide video and where in it the take starts. Press Film me again to go back to voiceovers. The setting is remembered.
+
 ### Auto-time
 
 Press **✨ Auto-time** in the video bar and Prompter listens to the video's existing voiceover and writes where each paragraph of your script falls, so the words keep pace with the picture. With no script open, it writes one from what's said, already timed. A video from your computer has its sound boiled down in the browser to a small 16 kHz WAV before it's sent; a linked video is fetched by the speech service directly. Your AI can do the same with the `time_script` tool.

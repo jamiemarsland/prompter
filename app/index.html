@@ -160,6 +160,7 @@ body.has-script #home-btn, body.narrating #home-btn { display: inline-flex; }
 body.narrating { --guide: 16%; --guide-vh: calc((100vh - 68px - 38vh) * .16); }
 body.narrating #stage { top: calc(68px + 38vh); }
 /* Timed sections: the paragraph being narrated stays bright, and a thin underline shows where the picture expects you to be. */
+#narr-cam.on { background: var(--accent); color: #111; }
 #narr-sec { display: flex; gap: 6px; align-items: center; }
 #narr-sec b { font-weight: 600; font-variant-numeric: tabular-nums; padding: 0 4px; white-space: nowrap; }
 body.timed #text p[data-sec] { opacity: .45; transition: opacity .25s; }
@@ -599,7 +600,7 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: 11.5px; background: r
 </div>
 <div id="narr-wrap" hidden>
   <video id="narr-video" muted playsinline preload="auto"></video>
-  <div class="narr-bar"><input type="range" id="narr-seek" min="0" max="1000" value="0" step="1" aria-label="Position in the video" title="Drag to move through the video; the script follows"><span id="narr-name"></span><span id="narr-sec" hidden><button data-act="sec-prev" title="Previous section ([)" aria-label="Previous section">‹</button><b id="narr-sec-label"></b><button data-act="sec-next" title="Next section (])" aria-label="Next section">›</button><select id="narr-len" title="How much each take records"><option value="line">Record: line by line</option><option value="short">Record: short sections (~10s)</option><option value="long">Record: long sections (~30s)</option><option value="whole">Record: whole video</option></select></span><button data-act="narr-auto" id="narr-auto" title="Listen to the video's voiceover and time the script to it" hidden>✨ Auto-time</button><button data-act="narr-play" id="narr-play" title="Watch the video without recording (P)">▶ Play</button><button data-act="narr-back" id="narr-back" title="Play your latest take over the video (B)" hidden>▶ Hear take</button><span id="narr-time">0:00</span><button data-act="narr-sound" id="narr-sound" title="Hear the video's own sound while you record (wear headphones)">Sound off</button><button data-act="narr-pick" title="Use a different video">Change</button><button data-act="narr-close" title="Remove the video">✕</button></div>
+  <div class="narr-bar"><input type="range" id="narr-seek" min="0" max="1000" value="0" step="1" aria-label="Position in the video" title="Drag to move through the video; the script follows"><span id="narr-name"></span><span id="narr-sec" hidden><button data-act="sec-prev" title="Previous section ([)" aria-label="Previous section">‹</button><b id="narr-sec-label"></b><button data-act="sec-next" title="Next section (])" aria-label="Next section">›</button><select id="narr-len" title="How much each take records"><option value="line">Record: line by line</option><option value="short">Record: short sections (~10s)</option><option value="long">Record: long sections (~30s)</option><option value="whole">Record: whole video</option></select></span><button data-act="narr-auto" id="narr-auto" title="Listen to the video's voiceover and time the script to it" hidden>✨ Auto-time</button><button data-act="narr-play" id="narr-play" title="Watch the video without recording (P)">▶ Play</button><button data-act="narr-back" id="narr-back" title="Play your latest take over the video (B)" hidden>▶ Hear take</button><span id="narr-time">0:00</span><button data-act="narr-cam" id="narr-cam" title="Film yourself on camera while the video plays muted as a guide">📷 Film me: off</button><button data-act="narr-sound" id="narr-sound" title="Hear the video's own sound while you record (wear headphones)">Sound off</button><button data-act="narr-pick" title="Use a different video">Change</button><button data-act="narr-close" title="Remove the video">✕</button></div>
 </div>
 <input type="file" id="narr-file" accept="video/*" hidden>
 <div id="narr-menu" class="glass" role="menu" hidden>
@@ -1354,12 +1355,13 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
   const ICON_PLAY = '<path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/>';
   const ICON_PAUSE = '<rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/>';
   // The big Record button mirrors the small one's state (recording, counting in, or ready).
-  new MutationObserver(() => {
-    const on = $("#record").classList.contains("on");
+  function recBigUi() {
+    const on = $("#record").classList.contains("on"), cam = camTake();
     $("#rec-big").classList.toggle("on", on);
-    $("#rec-big-label").textContent = on ? "Stop recording" : "Record voiceover";
-    $("#rec-big").title = on ? "Stop recording (R)" : "Record your voiceover (R)";
-  }).observe($("#record"), { attributes: true, attributeFilter: ["class"] });
+    $("#rec-big-label").textContent = on ? "Stop recording" : cam ? "Film me" : "Record voiceover";
+    $("#rec-big").title = on ? "Stop recording (R)" : cam ? "Film yourself with the video as a guide (R)" : "Record your voiceover (R)";
+  }
+  new MutationObserver(recBigUi).observe($("#record"), { attributes: true, attributeFilter: ["class"] });
   function setPlayUi(counting) {
     const on = playing || counting;
     $("#play svg").innerHTML = on ? ICON_PAUSE : ICON_PLAY;
@@ -1372,24 +1374,23 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
   // Takes live in memory (as Blobs) until downloaded; leaving the page with unsaved takes asks first.
   let recShort = false, camStream = null, recorder = null, recChunks = [], recStart = 0, recTimer = null, recCountdown = null;
   // Narration: a video from your own disk plays muted above the script while only your voice is recorded.
-  let micStream = null, narrStartMs = 0;
+  let micStream = null, narrStartMs = 0, recCam = false;
   const narrVideo = $("#narr-video");
   function loadNarration(file) {
     if (!file || !/^video\//.test(file.type)) return toast("That isn't a video file.", null, 3000);
     if (recorder || recCountdown) return toast("Stop recording first.", null, 3000);
     if (narr && !narr.remote) URL.revokeObjectURL(narr.url);
     if (narr?.play) URL.revokeObjectURL(narr.play);
-    if (camStream) stopCam();
+    if (camStream && !S.filmMe) stopCam();
     narr = { name: file.name, url: URL.createObjectURL(file), file };
     narrVideo.src = narr.url; narrVideo.currentTime = 0;
     $("#narr-name").textContent = file.name; $("#narr-wrap").hidden = false;
     document.body.classList.add("narrating");
-    $("#record").title = "Record your voiceover (R)";
-    applyNarrSound(); showBackButton(); showAutoButton(); narrSec = 0; syncSections();
+    applyNarrSound(); applyFilmMe(); showBackButton(); showAutoButton(); narrSec = 0; syncSections();
     requestAnimationFrame(() => { measure(); if (timed()) goToSection(0); else placeAt(S.mode === "voice" ? cursor : wordAtGuide()); });
     if (!words.length) return; // the start screen says what to do next
     toast(timed() ? `This script is timed to the video. Record counts you in and runs to the end. [ and ] pick where to start.`
-      : "Press Record to narrate. The video plays muted and only your voice is recorded.", null, 6000);
+      : S.filmMe ? "Press Record to film yourself. The video plays muted as a guide and isn't recorded." : "Press Record to narrate. The video plays muted and only your voice is recorded.", null, 6000);
   }
   // ---------- Timed sections ----------
   const NARR_PRE = 3; // seconds of count-in shown against the picture before a cue
@@ -1498,9 +1499,25 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     placeAt(sections[narrSec].from); syncSections();
   }
   function applyNarrSound() {
-    narrVideo.muted = !S.narrSound; narrVideo.volume = 0.6;
+    narrVideo.muted = !S.narrSound || camTake(); narrVideo.volume = 0.6;
     $("#narr-sound").textContent = S.narrSound ? "Sound on" : "Sound off";
+  }  // "Film me": with a video loaded, Record films you on camera while the video plays muted as a guide.
+  // Only the camera and mic go into the take; the guide video never does.
+  function camTake() { return !!narr && !!S.filmMe; }
+  function applyFilmMe() {
+    const b = $("#narr-cam"); b.classList.toggle("on", !!S.filmMe); b.textContent = S.filmMe ? "📷 Film me: on" : "📷 Film me: off";
+    const title = camTake() ? "Film yourself with the video as a guide (R)" : narr ? "Record your voiceover (R)" : "Record yourself on camera (R)";
+    if (!recorder && !recCountdown) $("#record").title = title;
+    recBigUi();
   }
+  async function toggleFilmMe() {
+    if (recorder || recCountdown) return toast("Stop recording first.", null, 3000);
+    S.filmMe = !S.filmMe; save();
+    if (S.filmMe) { if (!(await startCam())) { S.filmMe = false; save(); } else toast("Record now films you. The video plays muted as a guide and isn't recorded.", null, 5000); }
+    else if (narr) { stopCam(); stopMic(); }
+    applyFilmMe(); applyNarrSound();
+  }
+
   const popCount = n => { const cd = $("#countdown"); cd.textContent = n; cd.classList.remove("show"); void cd.offsetWidth; cd.classList.add("show"); };
   // Runs every frame: counts you in against the picture, starts the script on the cue, stops at the section's end, and moves the pace mark.
   function narrTick() {
@@ -1540,7 +1557,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     if (recorder || recCountdown) return toast("Stop recording first.", null, 3000);
     if (narr && !narr.remote) URL.revokeObjectURL(narr.url);
     if (narr?.play) URL.revokeObjectURL(narr.play);
-    if (camStream) stopCam();
+    if (camStream && !S.filmMe) stopCam();
     let name = "video";
     try { name = decodeURIComponent(new URL(url).pathname.split("/").filter(Boolean).pop() || new URL(url).hostname); } catch {}
     narr = { name, url, remote: true, fromScript };
@@ -1558,8 +1575,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     }
     $("#narr-name").textContent = name; $("#narr-wrap").hidden = false;
     document.body.classList.add("narrating");
-    $("#record").title = "Record your voiceover (R)";
-    applyNarrSound(); showBackButton(); showAutoButton(); narrSec = 0; syncSections();
+    applyNarrSound(); applyFilmMe(); showBackButton(); showAutoButton(); narrSec = 0; syncSections();
     requestAnimationFrame(() => { measure(); if (timed()) goToSection(0); else placeAt(S.mode === "voice" ? cursor : wordAtGuide()); });
     if (!fromScript && !quiet && words.length) toast(timed() ? `This script is timed to the video. Record counts you in and runs to the end.` : "Press Record to narrate. Only your voice is recorded.", null, 5000);
   }
@@ -1614,7 +1630,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     stopPlayback(); narrVideo.pause(); const was = narr; narr = null; narrVideo.removeAttribute("src"); narrVideo.load();
     if (was && !was.remote) URL.revokeObjectURL(was.url);
     narr = null; $("#narr-wrap").hidden = true; document.body.classList.remove("narrating"); syncSections();
-    $("#record").title = "Record yourself on camera (R)";
+    applyFilmMe();
     requestAnimationFrame(() => { measure(); placeAt(S.mode === "voice" ? cursor : wordAtGuide()); });
   }
   $("#narr-file").addEventListener("change", e => { loadNarration(e.target.files[0]); e.target.value = ""; });
@@ -1856,7 +1872,8 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     if (recorder || recCountdown) return;
     if (takesDir && !(await folderReady())) toast("No access to your takes folder, so takes will download instead.", null, 4000);
     stopPreview(); stopPlayback();
-    if (narr ? !(await startMic()) : !(await startCam())) return;
+    const cam = !narr || camTake();
+    if (cam ? !(await startCam()) : !(await startMic())) return;
     setCamSetup(false);
     if (playing) pause();
     narrTakeSec = null;
@@ -1881,15 +1898,21 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
         }
         else if (narrVideo.ended || narrVideo.currentTime >= (narrVideo.duration || Infinity) - 0.5) narrVideo.currentTime = 0;
         narrStartMs = Math.round(narrVideo.currentTime * 1000);
-        try { recorder = new MediaRecorder(micStream, { mimeType: audioMime(), audioBitsPerSecond: 192_000 }); }
-        catch { recorder = new MediaRecorder(micStream); }
-        narrVideo.play().catch(() => {});
-      } else {
-      const mimeType = recMime(), src = recStream();
-      recShort = shortFmt();
-      try { recorder = new MediaRecorder(src, { mimeType, videoBitsPerSecond: 8_000_000 }); }
-      catch { recorder = new MediaRecorder(src); }
+        if (!cam) {
+          try { recorder = new MediaRecorder(micStream, { mimeType: audioMime(), audioBitsPerSecond: 192_000 }); }
+          catch { recorder = new MediaRecorder(micStream); }
+        }
+        if (cam) narrVideo.muted = true; // a guide only: its sound would get into your mic
       }
+      if (cam) {
+        // Only the camera and its mic: the guide video is never part of a camera take.
+        const mimeType = recMime(), src = recStream();
+        recShort = shortFmt();
+        try { recorder = new MediaRecorder(src, { mimeType, videoBitsPerSecond: 8_000_000 }); }
+        catch { recorder = new MediaRecorder(src); }
+      }
+      recCam = cam;
+      if (narr) narrVideo.play().catch(() => {});
       recChunks = [];
       recorder.ondataavailable = e => e.data.size && recChunks.push(e.data);
       recorder.onstop = saveTake;
@@ -1922,8 +1945,8 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     { const o = camOut; if (o) setTimeout(o.stop, 300); } // let the last frames reach the recorder
     secRun = null; $("#countdown").classList.remove("show");
     clearInterval(recTimer); $("#rec-pill").hidden = true;
-    if (narr) narrVideo.pause();
-    $("#record").classList.remove("on"); $("#record").title = narr ? "Record your voiceover (R)" : "Record yourself on camera (R)";
+    if (narr) { narrVideo.pause(); applyNarrSound(); }
+    $("#record").classList.remove("on"); applyFilmMe();
   }
   // Remembers the takes folder between visits (a directory handle can't go in localStorage).
   const idb = (mode, fn) => new Promise((res, rej) => {
@@ -1986,16 +2009,18 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
   const stamp = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}${p2(d.getMinutes())}`;
   async function saveTake() {
     clearInterval(logTimer);
-    const audioOnly = /^audio\//.test(recChunks[0]?.type || "") || (!!narr && !camStream);
+    const audioOnly = /^audio\//.test(recChunks[0]?.type || "") || (!!narr && !recCam);
     const type = (recChunks[0]?.type || (audioOnly ? audioMime() : recMime()) || "video/webm").split(";")[0];
     const blob = new Blob(recChunks, { type });
     const title = current?.title || "Take", n = takes.length + 1;
-    const secOf = audioOnly && narr && narrTakeSec != null && sections[narrTakeSec] ? { n: narrTakePart + 1, of: parts().length, cueMs: Math.round(sections[narrTakeSec].start * 1000), lines: oneSec() ? parts()[narrTakePart].map(x => x + 1) : undefined } : null;
+    const secOf = narr && narrTakeSec != null && sections[narrTakeSec] ? { n: narrTakePart + 1, of: parts().length, cueMs: Math.round(sections[narrTakeSec].start * 1000), lines: oneSec() ? parts()[narrTakePart].map(x => x + 1) : undefined } : null;
     const ext = audioOnly ? (type.includes("mp4") ? "m4a" : "webm") : type.includes("mp4") ? "mp4" : "webm";
     const t = {
       id: Date.now(), n, title, dur: Date.now() - recStart, blob, url: URL.createObjectURL(blob), ext,
       filename: `${title.replace(/[\\/:*?"<>|]+/g, "").slice(0, 60)} - ${audioOnly ? "narration" : recShort ? "short" : "take"} ${n}${secOf ? ` - section ${p2(secOf.n)}` : ""} - ${stamp(new Date(recStart))}.${ext}`,
       flubs, words: timeline, scriptId: current && !current.local ? current.id : null, saved: false, kept: false, remoteId: null, inFolder: false,
+      section: secOf,
+      guide: !audioOnly && narr ? { video: narr.name, link: narr.remote ? narr.url : null, startMs: narrStartMs, section: secOf } : null,
       narration: audioOnly && narr ? { video: narr.name, videoUrl: narr.play || narr.url, videoFile: narr.file || null, link: narr.remote ? narr.url : null, startMs: narrStartMs, section: secOf, voiced: !!(narr.voiced || current?.source === "auto-time") } : null,
     };
     if (t.narration) stopMic();
@@ -2068,6 +2093,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
       const r = await fetch("/api/takes", { method: "POST", headers: { authorization: "Bearer " + key, "content-type": "application/json" }, body: JSON.stringify({
         script_id: t.scriptId, title: t.title, n: t.n, filename: t.filename, folder: t.inFolder ? takesDir.name : null,
         duration_ms: t.dur, size: t.blob.size, kept: t.kept, flubs: t.flubs, words: t.words,
+        guide: t.guide ? { video: t.guide.video, video_url: t.guide.link || undefined, start_ms: t.guide.startMs, section: t.guide.section?.n, sections: t.guide.section?.of, section_cue_ms: t.guide.section?.cueMs } : undefined,
         narration: t.narration && { video: t.narration.video, enhanced: t.enhanced?.filename, video_url: t.narration.link || undefined, start_ms: t.narration.startMs, section: t.narration.section?.n, sections: t.narration.section?.of, section_cue_ms: t.narration.section?.cueMs },
       }) });
       if (r.ok) t.remoteId = (await r.json()).id;
@@ -2184,7 +2210,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     if (t.narration) {
       reviewAudio.src = takeAudio(t); v.muted = !S.narrSound; v.volume = 0.6; v.src = t.narration.videoUrl; v.currentTime = t.narration.startMs / 1000;
     } else { reviewAudio.removeAttribute("src"); v.muted = false; v.volume = 1; v.src = takeAudio(t); v.currentTime = 0; }
-    const sn = t.narration?.section;
+    const sn = t.section;
     $("#rv-next").hidden = !(oneSec() && sn && timed() && sn.n < sn.of);
     v.play().catch(() => {});
     $("#rv-title").textContent = `${t.narration ? "Narration" : "Take"} ${t.n}${sn ? ` · section ${sn.n} of ${sn.of}` : ""} · ${t.title}`;
@@ -2198,6 +2224,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     $("#rv-dl").hidden = !!t.inFolder; $("#rv-dl").textContent = t.saved ? "⬇ Download again" : "⬇ Download";
     $("#rv-where").textContent = (t.inFolder ? `Saved in your “${takesDir.name}” folder as ${t.filename}${t.narration ? ", with a notes file saying where it starts in the video" : ""}.` : `Keep downloads it as ${t.filename}.`)
       + (t.narration ? ` It's your voice only, starting at ${clock(t.narration.startMs)} in ${t.narration.video}.` : "")
+      + (t.guide ? ` It's you on camera, filmed from ${clock(t.guide.startMs)} in ${t.guide.video} (the guide video isn't in it).` : "")
       + (t.enhanced ? (t.inFolder ? ` The enhanced version is beside it as ${t.enhanced.filename}.` : " Keep downloads the enhanced version.") : "")
       + (key ? " Your AI can find it with the get_take tool." : "");
   }
@@ -2210,7 +2237,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     $("#takes-box").hidden = !takes.length;
     $("#takes").innerHTML = takes.slice().reverse().map(t => `<div class="take${t.saved ? " saved" : ""}" data-take="${t.id}">
       <button class="star${t.kept ? " on" : ""}" data-take-star title="${t.kept ? "Keeper" : "Mark as a keeper"}">${t.kept ? "★" : "☆"}</button>
-      <span class="tt">${t.narration ? "Narration" : "Take"} ${t.n}${t.narration?.section ? ` · section ${t.narration.section.n}` : ""} · ${esc(t.title)}<small>${new Date(t.id).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · ${clock(t.dur)}${t.flubs.length ? ` · ${t.flubs.length} ⚑` : ""}</small></span>
+      <span class="tt">${t.narration ? "Narration" : "Take"} ${t.n}${t.section ? ` · section ${t.section.n}` : ""} · ${esc(t.title)}<small>${new Date(t.id).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · ${clock(t.dur)}${t.flubs.length ? ` · ${t.flubs.length} ⚑` : ""}</small></span>
       <button data-take-play>Review</button>${t.narration ? `<button data-take-merge title="Save the video with this voice on it">Video</button>` : ""}<button class="dl" data-take-dl>${t.inFolder ? "In folder ✓" : t.saved ? "Saved ✓" : "Download"}</button><button data-take-del aria-label="Delete take">✕</button></div>`).join("");
   }
   $("#takes").addEventListener("click", e => {
@@ -2937,6 +2964,7 @@ The reply includes a "url" — share it with me.`;
     "narr-file": () => { $("#narr-menu").hidden = true; $("#narr-file").click(); },
     "narr-link": () => pasteVideoLink(),
     "narr-close": closeNarration,
+    "narr-cam": toggleFilmMe,
     "sec-prev": () => goToPart(partAt(narrSec) - (S.secLen !== "whole" && narrSec !== parts()[partAt(narrSec)][0] ? 0 : 1)),
     "sec-next": () => goToPart(partAt(narrSec) + 1),
     "narr-play": () => togglePreview(),
@@ -2969,7 +2997,7 @@ The reply includes a "url" — share it with me.`;
     "rv-dl": () => { const t = reviewing; if (t) { downloadTake(t); reviewWhere(t); toast(`Downloading <b>${esc(t.enhanced ? t.enhanced.filename : t.filename)}</b>.`, null, 5000); } },
     "rv-discard": () => { if (reviewing && confirm("Discard this take?" + (reviewing.inFolder ? " The file is removed from your folder too." : ""))) { discardTake(reviewing); closeReview(); } },
     "rv-retake": () => { const sn = reviewing?.narration?.section; closeReview(); if (sn && timed()) { narrSec = sn.n - 1; syncSections(); } else restart(); startRec(); },
-    "rv-next": () => { const sn = reviewing?.narration?.section; if (reviewing) keepTake(reviewing); closeReview(); if (sn) goToPart(sn.n); },
+    "rv-next": () => { const sn = reviewing?.section; if (reviewing) keepTake(reviewing); closeReview(); if (sn) goToPart(sn.n); },
     "cam-off": stopCam,
     "cam-view": () => { const v = S.camView || "corner"; S.camView = CAM_VIEWS[(CAM_VIEWS.indexOf(v) + 1) % CAM_VIEWS.length]; save(); applyCamView(); },
     create: async () => {

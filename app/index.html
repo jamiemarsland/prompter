@@ -1348,6 +1348,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     if (!file || !/^video\//.test(file.type)) return toast("That isn't a video file.", null, 3000);
     if (recorder || recCountdown) return toast("Stop recording first.", null, 3000);
     if (narr && !narr.remote) URL.revokeObjectURL(narr.url);
+    if (narr?.play) URL.revokeObjectURL(narr.play);
     if (camStream) stopCam();
     narr = { name: file.name, url: URL.createObjectURL(file), file };
     narrVideo.src = narr.url; narrVideo.currentTime = 0;
@@ -1508,11 +1509,23 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     if (!/^https?:\/\/\S+$/i.test(url || "")) return toast("That doesn't look like a link. It should start with https://", null, 4000);
     if (recorder || recCountdown) return toast("Stop recording first.", null, 3000);
     if (narr && !narr.remote) URL.revokeObjectURL(narr.url);
+    if (narr?.play) URL.revokeObjectURL(narr.play);
     if (camStream) stopCam();
     let name = "video";
     try { name = decodeURIComponent(new URL(url).pathname.split("/").filter(Boolean).pop() || new URL(url).hostname); } catch {}
     narr = { name, url, remote: true, fromScript };
     narrVideo.src = url; narrVideo.currentTime = 0;
+    // Prompter's own storage sends the whole file and can't jump to a moment, so fetch it once
+    // (it's under 5 MB) and play it from memory, where seeking to a section works.
+    if (new URL(url, location.href).origin === location.origin) {
+      const mine = narr;
+      fetch(url).then(r => r.ok ? r.blob() : null).then(b => {
+        if (!b || narr !== mine) return;
+        const at = narrVideo.currentTime, was = !narrVideo.paused;
+        mine.play = URL.createObjectURL(b); narrVideo.src = mine.play; narrVideo.currentTime = at;
+        if (was) narrVideo.play().catch(() => {});
+      }).catch(() => {});
+    }
     $("#narr-name").textContent = name; $("#narr-wrap").hidden = false;
     document.body.classList.add("narrating");
     $("#record").title = "Record your voiceover (R)";
@@ -1888,7 +1901,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
       id: Date.now(), n, title, dur: Date.now() - recStart, blob, url: URL.createObjectURL(blob), ext,
       filename: `${title.replace(/[\\/:*?"<>|]+/g, "").slice(0, 60)} - ${audioOnly ? "narration" : "take"} ${n}${secOf ? ` - section ${p2(secOf.n)}` : ""} - ${stamp(new Date(recStart))}.${ext}`,
       flubs, words: timeline, scriptId: current && !current.local ? current.id : null, saved: false, kept: false, remoteId: null, inFolder: false,
-      narration: audioOnly && narr ? { video: narr.name, videoUrl: narr.url, videoFile: narr.file || null, link: narr.remote ? narr.url : null, startMs: narrStartMs, section: secOf, voiced: !!(narr.voiced || current?.source === "auto-time") } : null,
+      narration: audioOnly && narr ? { video: narr.name, videoUrl: narr.play || narr.url, videoFile: narr.file || null, link: narr.remote ? narr.url : null, startMs: narrStartMs, section: secOf, voiced: !!(narr.voiced || current?.source === "auto-time") } : null,
     };
     if (t.narration) stopMic();
     takes.push(t); renderTakes();

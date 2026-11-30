@@ -195,6 +195,10 @@ body.cam-setup #cam-wrap { top: 70px; bottom: auto; left: 50%; right: auto; tran
 body.cam-setup.cam-short #cam-wrap { aspect-ratio: 9 / 16; }
 body.cam-setup #cam-wrap .cam-btns { display: none; }
 body.cam-setup #stage { opacity: .1; }
+/* Film me: the guide video stays in view above, so the camera keeps its small corner preview while you set up. */
+body.narrating.cam-setup #cam-wrap { top: auto; bottom: 170px; left: auto; right: 16px; transform: none; height: auto; width: min(300px, 40vw); max-width: none; }
+body.narrating.cam-setup.cam-short #cam-wrap { width: min(170px, 26vw); }
+body.narrating.cam-setup #stage { opacity: 1; }
 #cam-setup { display: none; position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 46; flex-wrap: wrap; justify-content: center; align-items: center;
   gap: 8px; padding: 8px; border-radius: 16px; width: max-content; max-width: calc(100vw - 24px); }
 body.cam-setup #cam-setup { display: flex; }

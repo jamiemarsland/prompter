@@ -11,9 +11,10 @@ import {
 const RATE = 48000, CEILING = Math.pow(10, -1 / 20);
 
 // video: Blob. parts: [{ blob, startMs }]. webm: make a WebM rather than an MP4. keepSound: mix in the video's own sound.
+// shiftMs: move all the sound this much earlier (minus: later), for a mic that reaches the browser late.
 // writable: a FileSystemWritableFileStream to write straight to disk (big videos); without it the file is built in memory.
 // Returns { blob (null when written to disk), ext, mime, seconds }.
-export async function merge({ video, parts, webm = false, keepSound = true, writable = null, onProgress = () => {} }) {
+export async function merge({ video, parts, webm = false, keepSound = true, shiftMs = 0, writable = null, onProgress = () => {} }) {
   const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(video) });
   let output = null;
   try {
@@ -32,7 +33,7 @@ export async function merge({ video, parts, webm = false, keepSound = true, writ
       let own = null, a = null, b = null; // gathered at the video's own rate, then brought to 48 kHz in one go (no seams)
       for await (const { buffer, timestamp } of new AudioBufferSink(at).buffers()) {
         if (!own) { own = buffer.sampleRate; const len = Math.ceil(seconds * own); a = own === RATE ? L : new Float32Array(len); b = own === RATE ? R : new Float32Array(len); }
-        place(a, b, buffer, Math.round(timestamp * own), 1);
+        place(a, b, buffer, Math.round((timestamp - shiftMs / 1000) * own), 1);
         onProgress(0.3 * Math.min(1, timestamp / seconds));
       }
       if (own && own !== RATE) {

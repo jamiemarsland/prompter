@@ -230,20 +230,37 @@ body.narrating #play { background: rgba(255,255,255,.08); color: var(--ui-ink); 
 body.narrating #play #play-label { display: none; }
 #record.on svg circle { fill: #fff; }
 .takes { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
-.take { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04); font-size: 13px; }
-.take .tt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.take .tt small { color: var(--ui-mute); margin-left: 6px; }
-.take button { height: 30px; padding: 0 10px; border-radius: 9px; border: 0; background: rgba(255,255,255,.08); font-size: 12.5px; }
-.take button:hover { background: rgba(255,255,255,.15); }
-.take button.dl { background: var(--accent); color: #1a1208; font-weight: 600; }
-.take.saved button.dl { background: rgba(255,255,255,.08); color: inherit; font-weight: 400; }
+.takes-group { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 8px 2px 0; font-size: 13px; font-weight: 600; }
+.takes-group span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.takes-group small { color: var(--ui-mute); font-weight: 400; white-space: nowrap; }
+.take { position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.04); font-size: 13px; cursor: pointer; }
+.take:hover { background: rgba(255,255,255,.07); }
+.take.kept { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.take .th { flex: none; width: 34px; height: 44px; border-radius: 6px; background: rgba(255,255,255,.08); display: grid; place-items: center; overflow: hidden; color: var(--ui-mute); }
+.take .th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.take .tt { flex: 1; min-width: 0; }
+.take .tt b { font-weight: 600; white-space: nowrap; }
+.take .tt .keeper { font-style: normal; font-size: 11px; font-weight: 600; color: var(--accent); margin-left: 6px; white-space: nowrap; }
+.take .tt small { display: block; color: var(--ui-mute); font-size: 12px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.take .st { flex: none; font-size: 12px; color: var(--ui-mute); white-space: nowrap; }
+.take .st.ok { color: #6fcf8b; }
+.take .st.warn { color: var(--accent); }
+.take button { flex: none; height: 30px; min-width: 30px; padding: 0 7px; border-radius: 9px; border: 0; background: rgba(255,255,255,.08); font-size: 12.5px; display: grid; place-items: center; }
+.take button:hover { background: rgba(255,255,255,.18); }
+.take-menu { position: absolute; right: 8px; top: 44px; z-index: 5; min-width: 190px; padding: 5px; border-radius: 12px; background: var(--ui-solid); border: 1px solid rgba(127,127,127,.3); box-shadow: 0 10px 30px rgba(0,0,0,.4); display: flex; flex-direction: column; gap: 2px; cursor: default; }
+.take-menu button { display: block; width: 100%; height: 34px; padding: 0 10px; text-align: left; background: transparent; font-size: 13px; }
+.take-menu button.danger { color: #ff8a80; }
+.takes-more { height: 30px; border: 0; border-radius: 9px; background: transparent; color: var(--ui-mute); font-size: 12.5px; }
+.takes-more:hover { background: rgba(255,255,255,.07); }
+#takes-note { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; font-size: 12.5px; border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+#takes-note span { flex: 1; }
+#takes-note b { display: block; font-size: 13px; }
+#takes-note button { flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: 9px; background: var(--accent); color: #1a1208; font: 600 12.5px Inter, system-ui, sans-serif; cursor: pointer; }
 
 #rec-pill { pointer-events: auto; padding-right: 5px; }
 #rec-pill button { height: 24px; padding: 0 10px; border-radius: 99px; border: 0; background: rgba(255,255,255,.16); color: #fff; font: 600 12px/1 Inter, sans-serif; margin-left: 4px; }
 #rec-pill button:hover { background: rgba(255,255,255,.28); }
 #rec-pill.flash { background: #b8860b; }
-.take .star { background: transparent; color: var(--ui-mute); font-size: 15px; padding: 0 6px; }
-.take .star.on { color: var(--accent); }
 
 /* ---------- Edit on the prompter ---------- */
 #text.editing { white-space: pre-wrap; outline: none; cursor: text; caret-color: var(--accent); }
@@ -295,6 +312,23 @@ body.pip-side #heard { bottom: 6px; max-width: calc(100% - 20px); }
 #review .flubs { display: flex; gap: 6px; flex-wrap: wrap; padding: 4px 16px 0; }
 #review .flubs button { height: 28px; padding: 0 10px; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); background: transparent; color: var(--accent); font-size: 12.5px; }
 #review .rv-where { padding: 6px 16px 16px; margin: 0; font-size: 12.5px; }
+#review .seg { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 11px; background: rgba(127,127,127,.18); font-size: 12.5px; }
+#review .seg span { padding: 0 7px 0 8px; color: var(--ui-mute); }
+#review .seg button { height: 30px; padding: 0 11px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: 600 12.5px Inter, system-ui, sans-serif; cursor: pointer; }
+#review .seg button.on { background: var(--accent); color: #1a1208; }
+#rv-files { display: flex; flex-direction: column; gap: 6px; padding: 10px 16px 0; }
+.rv-file { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border-radius: 12px; background: rgba(127,127,127,.1); font-size: 13px; }
+.rv-file.best { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.rv-file > span { flex: 1; min-width: 0; }
+.rv-file b { font-weight: 600; }
+.rv-file i { font-style: normal; font-size: 11px; font-weight: 600; color: var(--accent); margin-left: 8px; }
+.rv-file small { display: block; color: var(--ui-mute); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-file button { flex: none; width: 34px; height: 34px; border: 0; border-radius: 9px; background: rgba(127,127,127,.2); color: inherit; display: grid; place-items: center; cursor: pointer; }
+.rv-file button:hover { background: rgba(127,127,127,.35); }
+#rv-state { margin: 0; padding: 8px 16px 0; font-size: 12.5px; color: var(--ui-mute); }
+#rv-state.ok { color: #6fcf8b; }
+#rv-state.warn { color: var(--accent); }
+#rv-state button { border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; padding: 0; margin-left: 6px; }
 
 /* ---------- Save your link ---------- */
 .nudge { border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 9%, transparent); border-radius: 14px; padding: 12px 14px; margin: 16px 0 4px; }
@@ -634,8 +668,8 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: 11.5px; background: r
   <div class="body">
     <div id="takes-box" hidden>
       <div class="label" style="margin-top:6px">Takes</div>
+      <div id="takes-note" hidden></div>
       <div class="takes" id="takes"></div>
-      <p class="muted" style="font-size:12px;margin:0 0 6px">Takes stay in this tab until you download them.</p>
       <div class="label">Scripts</div>
     </div>
     <div id="connect" hidden>
@@ -768,16 +802,18 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     <div class="rv-row">
       <div><b id="rv-title"></b><span class="meta" id="rv-meta"></span></div>
       <span class="spacer"></span>
-      <button class="btn" data-act="rv-enh" id="rv-enh" hidden></button>
+      <button class="btn" id="rv-enh" hidden disabled></button>
+      <div class="seg" id="rv-hear" hidden><span>Hear</span><button data-hear="0">Enhanced</button><button data-hear="1">Original</button></div>
       <button class="btn" data-act="rv-bed" id="rv-bed" hidden></button>
       <button class="btn" data-act="rv-merge" id="rv-merge" hidden title="Makes a copy of the video with your voice on it. The picture is copied untouched.">Save video with voice</button>
-      <button class="btn" data-act="rv-dl" id="rv-dl">⬇ Download</button>
       <button class="btn" data-act="rv-discard">Discard</button>
       <button class="btn solid" data-act="rv-retake">Retake</button>
-      <button class="btn primary" data-act="rv-keep" style="height:44px">★ Keep</button>
+      <button class="btn primary" data-act="rv-keep" id="rv-keep" style="height:44px">★ Keep</button>
       <button class="btn primary" data-act="rv-next" id="rv-next" style="height:44px" hidden>★ Keep, next section</button>
     </div>
     <div class="flubs" id="rv-flubs"></div>
+    <div id="rv-files"></div>
+    <p id="rv-state"></p>
     <p class="muted rv-where" id="rv-where"></p>
   </div>
 </div>
@@ -1988,6 +2024,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     catch (e) { if (e.name !== "AbortError") toast("Couldn't use that folder: " + e.message, null, 4000); return; }
     idb("readwrite", st => st.put(takesDir, "takesDir")).catch(() => {});
     renderFolder();
+    await saveAllTakes();
   }
   // Must run inside a click or key press: browsers ask again for folder access after a reload.
   async function folderReady() {
@@ -2050,18 +2087,48 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
       if (S.enhance) await enhanceTake(t);
       else if (t.voiceDelay) await syncTake(t);
       if (!takesDir) return;
-      try {
-        const put = async (name, b) => { const fh = await takesDir.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(b); await w.close(); };
-        await put(t.filename, blob);
-        if (t.enhanced) await put(t.enhanced.filename, t.enhanced.blob);
-        if (t.narration || t.guide) await writeNotes(t).catch(() => {});
-        t.saved = t.inFolder = true; renderTakes(); report(t);
-        if (reviewing === t) reviewWhere(t);
-      } catch (e) { toast("Couldn't save to your takes folder: " + e.message, null, 5000); }
+      try { await storeTake(t); } catch (e) { toast("Couldn't save to your takes folder: " + e.message, null, 5000); }
     })();
+    thumbFor(t);
+  }
+  // Writes a take (and its enhanced version and notes) into the takes folder.
+  async function storeTake(t) {
+    const put = async (name, b) => { const fh = await takesDir.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(b); await w.close(); };
+    await put(t.filename, t.blob);
+    if (t.enhanced) await put(t.enhanced.filename, t.enhanced.blob);
+    if (t.narration || t.guide) await writeNotes(t).catch(() => {});
+    t.saved = t.inFolder = true; renderTakes(); report(t);
+    if (reviewing === t) reviewWhere(t);
+  }
+  // Every take that's only in this tab: into the takes folder (choosing one first if needed), or downloaded where the browser has no folders.
+  async function saveAllTakes() {
+    if (!canPickFolder) { for (const t of takes.filter(t => !t.saved)) { if (t.ready) await t.ready; downloadTake(t); } return; }
+    if (!takesDir) return pickFolder(); // which comes back here
+    if (!(await folderReady())) return toast("Prompter needs permission to save into that folder.", null, 4000);
+    let n = 0;
+    for (const t of takes.slice()) {
+      if (t.ready) await t.ready;
+      if (t.inFolder || !takes.includes(t)) continue;
+      try { await storeTake(t); n++; } catch (e) { return toast("Couldn't save to your takes folder: " + e.message, null, 5000); }
+    }
+    if (n) toast(`Saved ${n} take${n > 1 ? "s" : ""} in your “${esc(takesDir.name)}” folder. New takes save there by themselves.`, null, 6000);
+  }
+  // A small picture of a camera take, so takes can be told apart in the list.
+  async function thumbFor(t) {
+    if (/^audio\//.test(t.blob.type)) return;
+    try {
+      const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = t.url;
+      await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = rej; setTimeout(rej, 8000); });
+      await new Promise(res => { v.onseeked = res; v.currentTime = 0.5; setTimeout(res, 3000); });
+      if (!v.videoWidth) return;
+      const c = document.createElement("canvas"); c.height = 132; c.width = Math.round(132 * v.videoWidth / v.videoHeight);
+      c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+      t.thumb = c.toDataURL("image/jpeg", 0.7); v.removeAttribute("src"); v.load();
+      renderTakes();
+    } catch {}
   }
   async function enhanceTake(t) {
-    t.enhancing = 0; enhanceUi(t);
+    t.enhancing = 0; enhanceUi(t); renderTakes();
     try {
       const { enhance } = await import("./enhance.js");
       const cam = !t.narration, share = cam ? 0.75 : 1;
@@ -2081,7 +2148,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
   }
   // Voice delay without enhancing: the take's own sound is moved into line; the picture is copied untouched.
   async function syncTake(t) {
-    t.enhancing = 0; enhanceUi(t);
+    t.enhancing = 0; enhanceUi(t); renderTakes();
     try {
       const { merge } = await import("./merge.js");
       const out = await merge({ video: t.blob, webm: t.ext === "webm", parts: [], keepSound: true, shiftMs: t.voiceDelay, onProgress: p => { t.enhancing = p; enhanceUi(t); } });
@@ -2099,13 +2166,18 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
   }
   function enhanceUi(t) {
     if (reviewing !== t) return;
-    const b = $("#rv-enh");
-    b.hidden = !(t.enhanced || t.enhancing != null);
-    b.disabled = t.enhancing != null;
-    const word = t.enhanced?.synced || (t.enhancing != null && !S.enhance) ? "synced" : "enhanced";
-    b.textContent = t.enhancing != null ? `${word === "synced" ? "Syncing" : "Enhancing"}… ${Math.round(t.enhancing * 100)}%` : S.hearOriginal ? "Hearing: original" : `Hearing: ${word} ✨`;
-    b.title = t.enhanced ? (t.enhanced.synced ? `Switch between the synced take (voice moved ${t.voiceDelay} ms earlier) and your original recording.` : `Switch between the enhanced voice and your original recording. Enhanced: ${t.enhanced.before} → ${t.enhanced.after} LUFS.`) + (t.voiceDelay && !t.enhanced.synced ? ` Voice moved ${t.voiceDelay} ms earlier.` : "") : "";
+    const b = $("#rv-enh"), h = $("#rv-hear"), synced = t.enhanced?.synced || (t.enhancing != null && !S.enhance);
+    b.hidden = t.enhancing == null;
+    b.textContent = t.enhancing != null ? `${synced ? "Syncing" : "Enhancing"}… ${Math.round(t.enhancing * 100)}%` : "";
+    h.hidden = !t.enhanced || t.enhancing != null;
+    const [fixed, orig] = $$("button", h);
+    fixed.textContent = synced ? "Synced" : "Enhanced"; fixed.classList.toggle("on", !S.hearOriginal); orig.classList.toggle("on", !!S.hearOriginal);
+    h.title = t.enhanced ? (t.enhanced.synced ? `The synced take has your voice moved ${t.voiceDelay} ms earlier.` : `Enhanced: ${t.enhanced.before} → ${t.enhanced.after} LUFS.${t.voiceDelay ? ` Voice moved ${t.voiceDelay} ms earlier.` : ""}`) : "";
   }
+  $("#rv-hear").addEventListener("click", e => {
+    const b = e.target.closest("[data-hear]"), t = reviewing; if (!b || !t?.enhanced) return;
+    S.hearOriginal = b.dataset.hear === "1"; save(); swapTakeAudio(t); enhanceUi(t);
+  });
   // Beside each narration: which video it belongs to, where in it the voice starts, and the flubs.
   async function writeNotes(t) {
     const fh = await takesDir.getFileHandle(t.filename.replace(/\.[^.]+$/, "") + ".json", { create: true });
@@ -2144,9 +2216,10 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
   }
   // Waits for the take's first report, so a quick Keep or Discard can't race it.
   const takeApi = (t, method, body) => key && t.reporting && t.reporting.then(() => t.remoteId && fetch("/api/takes/" + t.remoteId, { method, headers: { authorization: "Bearer " + key, "content-type": "application/json" }, body: body && JSON.stringify(body) }).catch(() => {}));
-  function downloadTake(t) {
-    const a = document.createElement("a");
-    a.href = t.enhanced ? t.enhanced.url : t.url; a.download = t.enhanced ? t.enhanced.filename : t.filename;
+  // Downloads the best version (enhanced or synced when there is one), or the original when asked.
+  function downloadTake(t, original = false) {
+    const a = document.createElement("a"), best = !original && t.enhanced;
+    a.href = best ? t.enhanced.url : t.url; a.download = best ? t.enhanced.filename : t.filename;
     document.body.append(a); a.click(); a.remove();
     t.saved = true; renderTakes(); report(t);
   }
@@ -2263,38 +2336,87 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     reviewWhere(t); enhanceUi(t); mergeUi(t);
     $("#review").classList.add("open"); wake();
   }
-  function reviewWhere(t) {
-    $("#rv-dl").hidden = !!t.inFolder; $("#rv-dl").textContent = t.saved ? "⬇ Download again" : "⬇ Download";
-    $("#rv-where").textContent = (t.inFolder ? `Saved in your “${takesDir.name}” folder as ${t.filename}${t.narration || t.guide ? ", with a notes file saying where it starts in the video" : ""}.` : `Keep downloads it as ${t.filename}.`)
-      + (t.narration ? ` It's your voice only, starting at ${clock(t.narration.startMs)} in ${t.narration.video}.` : "")
-      + (t.guide ? ` It's you on camera, filmed from ${clock(t.guide.startMs)} in ${t.guide.video} (the guide video isn't in it).` : "")
-      + (t.enhanced ? (t.inFolder ? ` The enhanced version is beside it as ${t.enhanced.filename}.` : " Keep downloads the enhanced version.") : "")
-      + (key ? " Your AI can find it with the get_take tool." : "");
+  const DL_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>';
+  // What each file of a take is called, best first.
+  function takeFiles(t) {
+    const files = [];
+    if (t.enhanced) files.push({ k: "best", name: t.enhanced.synced ? "Synced to your lips" : t.narration ? "Enhanced voice" : t.voiceDelay ? "Enhanced and synced" : "Enhanced", file: t.enhanced.filename });
+    files.push({ k: "orig", name: t.enhanced ? "Original, as recorded" : t.narration ? "Your voice" : "Your take", file: t.filename });
+    return files;
   }
+  function reviewWhere(t) {
+    const files = takeFiles(t);
+    $("#rv-files").innerHTML = files.map(f => `<div class="rv-file${f.k === "best" ? " best" : ""}"><span><b>${f.name}</b>${f.k === "best" ? "<i>Use this one</i>" : ""}<small>${esc(f.file)}</small></span><button data-rv-dl="${f.k}" title="Download this file" aria-label="Download ${esc(f.file)}">${DL_ICON}</button></div>`).join("");
+    const st = $("#rv-state");
+    st.className = t.inFolder ? "ok" : t.saved ? "" : "warn";
+    st.innerHTML = t.inFolder ? `✓ ${files.length > 1 ? "Both saved" : "Saved"} in your “${esc(takesDir.name)}” folder${t.narration || t.guide ? ", with a notes file saying where it starts in the video" : ""}`
+      : t.saved ? "Downloaded to your Downloads folder"
+      : `● Only in this tab until you keep or download it${canPickFolder ? `<button data-act="takes-save">${takesDir ? "Save to your folder" : "Save takes automatically"}</button>` : ""}`;
+    $("#rv-keep").textContent = t.saved ? "★ Keep" : "★ Keep and download";
+    const more = (t.narration ? `It's your voice only, starting at ${clock(t.narration.startMs)} in ${t.narration.video}. ` : "")
+      + (t.guide ? `It's you on camera, filmed from ${clock(t.guide.startMs)} in ${t.guide.video} (the guide video isn't in it). ` : "")
+      + (key ? "Your AI can find it with the get_take tool." : "");
+    $("#rv-where").textContent = more; $("#rv-where").hidden = !more;
+  }
+  $("#rv-files").addEventListener("click", e => {
+    const b = e.target.closest("[data-rv-dl]"), t = reviewing; if (!b || !t) return;
+    const orig = b.dataset.rvDl === "orig"; downloadTake(t, orig); reviewWhere(t);
+    toast(`Downloading <b>${esc(orig || !t.enhanced ? t.filename : t.enhanced.filename)}</b>.`, null, 5000);
+  });
   function closeReview() { rv.pause(); reviewAudio.pause(); $("#review").classList.remove("open"); reviewing = null; setCamSetup(true); }
   $("#rv-flubs").addEventListener("click", e => { const b = e.target.closest("[data-seek]"); if (b) { const v = $("#review-video"); v.currentTime = +b.dataset.seek; v.play().catch(() => {}); } });
   $("#review").addEventListener("click", e => { if (e.target.id === "review") closeReview(); });
 
+  // The takes list: grouped by script, each row saying in words where the take is. Buttons only ever do things.
+  let takeMenu = null; const takesOpen = new Set();
+  const takeState = t => t.enhancing != null ? ["", `${t.enhanced?.synced || !S.enhance ? "Syncing" : "Enhancing"}…`, "Being cleaned up; it saves when that's done"]
+    : t.inFolder ? ["ok", "✓ In folder", `Saved in your “${takesDir.name}” folder`]
+    : t.saved ? ["", "Downloaded", "Downloaded to your Downloads folder"]
+    : ["warn", "● Not saved", "Only in this tab: it's gone if you close it"];
   function renderTakes() {
     showBackButton();
     $("#takes-box").hidden = !takes.length;
-    $("#takes").innerHTML = takes.slice().reverse().map(t => `<div class="take${t.saved ? " saved" : ""}" data-take="${t.id}">
-      <button class="star${t.kept ? " on" : ""}" data-take-star title="${t.kept ? "Keeper" : "Mark as a keeper"}">${t.kept ? "★" : "☆"}</button>
-      <span class="tt">${t.narration ? "Narration" : "Take"} ${t.n}${t.section ? ` · section ${t.section.n}` : ""} · ${esc(t.title)}<small>${new Date(t.id).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · ${clock(t.dur)}${t.flubs.length ? ` · ${t.flubs.length} ⚑` : ""}</small></span>
-      <button data-take-play>Review</button>${t.narration ? `<button data-take-merge title="Save the video with this voice on it">Video</button>` : ""}<button class="dl" data-take-dl>${t.inFolder ? "In folder ✓" : t.saved ? "Saved ✓" : "Download"}</button><button data-take-del aria-label="Delete take">✕</button></div>`).join("");
+    const loose = takes.filter(t => !t.saved).length, note = $("#takes-note");
+    note.hidden = loose < 2;
+    if (loose >= 2) note.innerHTML = `<span><b>${loose} takes are only in this tab.</b>${!canPickFolder ? "They're gone if you close it." : takesDir ? "Save them to your takes folder." : "Choose a folder and every take saves itself."}</span><button data-act="takes-save">${!canPickFolder ? "Download all" : takesDir ? "Save all" : "Choose folder"}</button>`;
+    const groups = new Map();
+    for (const t of takes.slice().reverse()) { if (!groups.has(t.title)) groups.set(t.title, []); groups.get(t.title).push(t); }
+    const row = t => { const [cls, word, tip] = takeState(t); return `<div class="take${t.kept ? " kept" : ""}" data-take="${t.id}" title="Review this take">
+      <span class="th">${t.thumb ? `<img src="${t.thumb}" alt="">` : t.narration || /^audio/.test(t.blob.type) ? "🎙" : "▶"}</span>
+      <span class="tt"><b>${t.narration ? "Narration" : "Take"} ${t.n}${t.section ? ` · section ${t.section.n}` : ""}</b>${t.kept ? '<i class="keeper">★ Keeper</i>' : ""}<small>${new Date(t.id).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · ${clock(t.dur)}${t.flubs.length ? ` · ${t.flubs.length} flub${t.flubs.length > 1 ? "s" : ""}` : ""}</small></span>
+      <span class="st ${cls}" title="${esc(tip)}">${word}</span>
+      <button data-do="dl" title="${t.saved ? "Download again" : "Download"}" aria-label="Download take ${t.n}">${DL_ICON}</button>
+      <button data-do="menu" title="More" aria-label="More for take ${t.n}" aria-expanded="${takeMenu === t.id}">⋯</button>
+      ${takeMenu === t.id ? `<div class="take-menu" role="menu">
+        <button role="menuitem" data-do="star">${t.kept ? "Remove keeper star" : "★ Mark as keeper"}</button>
+        ${t.enhanced ? `<button role="menuitem" data-do="dl-orig">Download original</button>` : ""}
+        ${t.narration ? `<button role="menuitem" data-do="merge">Save video with this voice</button>` : ""}
+        <button role="menuitem" class="danger" data-do="del">Delete take</button></div>` : ""}</div>`; };
+    $("#takes").innerHTML = [...groups].map(([title, list]) => {
+      const all = takesOpen.has(title) || list.length <= 6 || list.slice(5).some(t => t.id === takeMenu), shown = all ? list : list.slice(0, 5);
+      return `<div class="takes-group"><span>${esc(title)}</span><small>${list.length} take${list.length > 1 ? "s" : ""}</small></div>` + shown.map(row).join("")
+        + (all ? "" : `<button class="takes-more" data-takes-more="${esc(title)}">Show ${list.length - 5} older takes</button>`);
+    }).join("");
   }
   $("#takes").addEventListener("click", e => {
+    const more = e.target.closest("[data-takes-more]"); if (more) { takesOpen.add(more.dataset.takesMore); return renderTakes(); }
     const row = e.target.closest("[data-take]"); if (!row) return;
-    const t = takes.find(t => t.id === +row.dataset.take);
-    if (e.target.closest("[data-take-play]")) { closeDrawers(); openReview(t); }
-    else if (e.target.closest("[data-take-merge]")) { closeDrawers(); mergeTake(t); }
-    else if (e.target.closest("[data-take-dl]")) { if (!t.inFolder) downloadTake(t); }
-    else if (e.target.closest("[data-take-star]")) { if (t.kept) { t.kept = false; takeApi(t, "PUT", { kept: false }); renderTakes(); } else keepTake(t); }
-    else if (e.target.closest("[data-take-del]")) {
-      if (!confirm(t.inFolder ? `Delete take ${t.n}? This also removes the file from your folder.` : `Delete take ${t.n}?${t.saved ? "" : " It hasn't been downloaded."}`)) return;
-      discardTake(t);
+    const t = takes.find(t => t.id === +row.dataset.take), act = e.target.closest("[data-do]")?.dataset.do;
+    if (!act) { if (e.target.closest(".take-menu")) return; takeMenu = null; closeDrawers(); return openReview(t); }
+    if (act === "menu") { takeMenu = takeMenu === t.id ? null : t.id; return renderTakes(); }
+    takeMenu = null;
+    if (act === "dl") downloadTake(t);
+    else if (act === "dl-orig") downloadTake(t, true);
+    else if (act === "merge") { closeDrawers(); mergeTake(t); }
+    else if (act === "star") { if (t.kept) { t.kept = false; takeApi(t, "PUT", { kept: false }); } else keepTake(t); }
+    else if (act === "del") {
+      renderTakes();
+      if (!confirm(t.inFolder ? `Delete take ${t.n}? This also removes the file from your folder.` : `Delete take ${t.n}?${t.saved ? "" : " It hasn't been saved."}`)) return;
+      return discardTake(t);
     }
+    renderTakes();
   });
+  addEventListener("click", e => { if (takeMenu != null && !e.target.closest(".take-menu, [data-do=menu]")) { takeMenu = null; renderTakes(); } });
   addEventListener("beforeunload", e => { if (recorder || takes.some(t => !t.saved) || (inlineEdit && inlineText() !== inlineEdit.base)) { e.preventDefault(); e.returnValue = ""; } });
 
   async function listCams() {
@@ -3013,7 +3135,6 @@ The reply includes a "url" — share it with me.`;
     "narr-play": () => togglePreview(),
     "narr-back": () => togglePlayback(),
     "narr-auto": () => runAutoTime(),
-    "rv-enh": () => { if (!reviewing?.enhanced) return; S.hearOriginal = !S.hearOriginal; save(); swapTakeAudio(reviewing); enhanceUi(reviewing); },
     "narr-sound": () => { S.narrSound = !S.narrSound; save(); applyNarrSound(); if (S.narrSound) toast("Wear headphones, so the video's sound isn't recorded with your voice.", null, 4500); },
     flub: markFlub,
     popout: popOut,
@@ -3037,7 +3158,7 @@ The reply includes a "url" — share it with me.`;
     "rv-keep": () => { const t = reviewing; if (t) keepTake(t); closeReview(); if (t?.narration && !t.merged && !merging) toast("Kept. Want the video with your voice on it?", () => mergeTake(t), 9000, "Save video"); },
     "rv-merge": () => { if (reviewing) mergeTake(reviewing); },
     "rv-bed": () => { const t = reviewing; if (!t) return; t.keepSound = !keepSoundFor(t); if (!t.narration?.voiced) { S.mergeSound = t.keepSound; save(); } mergeUi(t); },
-    "rv-dl": () => { const t = reviewing; if (t) { downloadTake(t); reviewWhere(t); toast(`Downloading <b>${esc(t.enhanced ? t.enhanced.filename : t.filename)}</b>.`, null, 5000); } },
+    "takes-save": saveAllTakes,
     "rv-discard": () => { if (reviewing && confirm("Discard this take?" + (reviewing.inFolder ? " The file is removed from your folder too." : ""))) { discardTake(reviewing); closeReview(); } },
     "rv-retake": () => { const sn = reviewing?.narration?.section; closeReview(); if (sn && timed()) { narrSec = sn.n - 1; syncSections(); } else restart(); startRec(); },
     "rv-next": () => { const sn = reviewing?.section; if (reviewing) keepTake(reviewing); closeReview(); if (sn) goToPart(sn.n); },

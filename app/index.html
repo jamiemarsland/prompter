@@ -137,7 +137,8 @@ body.has-script #home-btn, body.narrating #home-btn { display: inline-flex; }
   border-radius: 16px; overflow: hidden; background: #000; box-shadow: 0 10px 40px rgba(0,0,0,.45);
   border: 1px solid var(--line); transition: opacity .3s;
 }
-#cam-wrap video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+#cam-wrap video, #cam-wrap canvas { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+#cam-wrap.lut-on video { position: absolute; inset: 0; opacity: 0 !important; pointer-events: none; }
 #cam-wrap .cam-btns { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; opacity: 0; transition: opacity .2s; }
 #cam-wrap:hover .cam-btns { opacity: 1; }
 #cam-wrap .cam-btns button { width: 28px; height: 28px; border-radius: 8px; border: 0; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; }
@@ -184,7 +185,7 @@ body.dragging #drop-hint { opacity: 1; }
 /* #stage is its own stacking context, so the video goes underneath everything (and body's background steps aside). */
 body.cam-behind { background: transparent; }
 body.cam-behind #cam-wrap { inset: 0; width: auto; aspect-ratio: auto; border-radius: 0; border: 0; box-shadow: none; z-index: -1; }
-body.cam-behind #cam-wrap video { opacity: .38; }
+body.cam-behind #cam-wrap video, body.cam-behind #cam-wrap canvas { opacity: .38; }
 body.cam-behind #cam-wrap .cam-btns { top: auto; bottom: 96px; right: 16px; }
 body.cam-hidden #cam-wrap { width: 0; height: 0; border: 0; box-shadow: none; }
 /* Shorts: the preview shows exactly the vertical 9:16 crop that gets recorded. */
@@ -625,6 +626,7 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: 11.5px; background: r
 
 <div id="cam-wrap" hidden>
   <video id="cam" muted playsinline autoplay></video>
+  <canvas id="cam-lut" hidden></canvas>
   <div class="cam-btns">
     <button data-act="cam-view" title="Preview: corner / behind text / hidden" aria-label="Change preview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/></svg></button>
     <button data-act="cam-off" title="Turn camera off" aria-label="Turn camera off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -644,6 +646,7 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: 11.5px; background: r
   <div class="narr-bar"><input type="range" id="narr-seek" min="0" max="1000" value="0" step="1" aria-label="Position in the video" title="Drag to move through the video; the script follows"><span id="narr-name"></span><span id="narr-sec" hidden><button data-act="sec-prev" title="Previous section ([)" aria-label="Previous section">‹</button><b id="narr-sec-label"></b><button data-act="sec-next" title="Next section (])" aria-label="Next section">›</button><select id="narr-len" title="How much each take records"><option value="line">Record: line by line</option><option value="short">Record: short sections (~10s)</option><option value="long">Record: long sections (~30s)</option><option value="whole">Record: whole video</option></select></span><button data-act="narr-auto" id="narr-auto" title="Listen to the video's voiceover and time the script to it" hidden>✨ Auto-time</button><button data-act="narr-play" id="narr-play" title="Watch the video without recording (P)">▶ Play</button><button data-act="narr-back" id="narr-back" title="Play your latest take over the video (B)" hidden>▶ Hear take</button><span id="narr-time">0:00</span><button data-act="narr-cam" id="narr-cam" hidden title="Film yourself on camera while the video plays muted as a guide">📷 Film me: off</button><button data-act="narr-sound" id="narr-sound" title="Hear the video's own sound while you record (wear headphones)">Sound off</button><button data-act="narr-pick" title="Use a different video">Change</button><button data-act="narr-close" title="Remove the video">✕</button></div>
 </div>
 <input type="file" id="narr-file" accept="video/*" hidden>
+<input type="file" id="lut-file" accept=".cube" hidden>
 <div id="narr-menu" class="glass" role="menu" hidden>
   <button role="menuitem" data-act="narr-file">Choose a video file <small>stays on this computer</small></button>
   <button role="menuitem" data-act="narr-link">Paste a video link <small>video file or the page it's on</small></button>
@@ -1837,9 +1840,10 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     const v = S.camView || "corner", b = document.body.classList, setup = b.contains("cam-setup");
     b.toggle("cam-behind", !!camStream && !setup && v === "behind"); b.toggle("cam-hidden", !!camStream && !setup && v === "hidden");
     b.toggle("cam-short", shortFmt());
-    $("#cam").style.filter = lookCss() === "none" ? "" : lookCss();
+    $("#cam").style.filter = lookCss() === "none" || lookCss() === "lut" ? "" : lookCss();
+    lutPreview();
     $$("#q-fmt [data-camfmt]").forEach(x => x.classList.toggle("on", x.dataset.camfmt === (shortFmt() ? "short" : "wide")));
-    $("#q-look").value = LOOKS[S.camLook] ? S.camLook : "natural";
+    $("#q-look").value = lookCss() === "lut" ? "lut" : LOOKS[S.camLook] ? S.camLook : "natural";
   }
   // Colour looks. The preview shows them live and the same filter is painted into every recorded frame.
   const LOOKS = {
@@ -1851,8 +1855,91 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     film: ["Look: film", "contrast(1.1) saturate(.8) sepia(.15) brightness(.97)"],
     mono: ["Look: black & white", "grayscale(1) contrast(1.15)"],
   };
-  $("#q-look").innerHTML = Object.entries(LOOKS).map(([k, [name]]) => `<option value="${k}">${name}</option>`).join("");
-  const lookCss = () => (LOOKS[S.camLook] || LOOKS.natural)[1];
+  // Your own LUT: a .cube file (the colour grade editors use), kept in this browser and never uploaded.
+  let camLut = null;
+  const renderLooks = () => { $("#q-look").innerHTML = Object.entries(LOOKS).map(([k, [name]]) => `<option value="${k}">${name}</option>`).join("")
+    + (camLut ? `<option value="lut">Look: ${esc(camLut.name)}</option>` : "") + `<option value="__load">${camLut ? "Change LUT…" : "Load a LUT (.cube)…"}</option>`; };
+  renderLooks();
+  const lookCss = () => (S.camLook === "lut" ? (camLut ? "lut" : "none") : (LOOKS[S.camLook] || LOOKS.natural)[1]);
+  function parseCube(text) {
+    let n = 0; const min = [0, 0, 0], max = [1, 1, 1], vals = [];
+    for (const raw of text.split(/\r?\n/)) {
+      const l = raw.trim(); if (!l || l[0] === "#") continue;
+      const p = l.split(/\s+/);
+      if (p[0] === "LUT_3D_SIZE") n = +p[1];
+      else if (p[0] === "LUT_1D_SIZE") throw new Error("That's a 1D LUT. Prompter needs a 3D one.");
+      else if (p[0] === "DOMAIN_MIN") p.slice(1, 4).forEach((x, i) => (min[i] = +x));
+      else if (p[0] === "DOMAIN_MAX") p.slice(1, 4).forEach((x, i) => (max[i] = +x));
+      else if (/^[-+.\d]/.test(p[0]) && p.length >= 3) vals.push(+p[0], +p[1], +p[2]);
+    }
+    if (!(n >= 2 && n <= 129) || vals.length !== n * n * n * 3 || vals.some(Number.isNaN)) throw new Error("That file isn't a 3D .cube LUT Prompter can read.");
+    const data = new Uint8Array(n * n * n * 4);
+    for (let i = 0, j = 0; i < vals.length; i += 3, j += 4) { data[j] = Math.round(Math.max(0, Math.min(1, vals[i])) * 255); data[j + 1] = Math.round(Math.max(0, Math.min(1, vals[i + 1])) * 255); data[j + 2] = Math.round(Math.max(0, Math.min(1, vals[i + 2])) * 255); data[j + 3] = 255; }
+    return { n, min, max, data };
+  }
+  function setLut(name, text) { camLut = { name: name.replace(/\.cube$/i, "").slice(0, 40), ...parseCube(text) }; }
+  $("#lut-file").addEventListener("change", async e => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    try {
+      const text = await f.text(); setLut(f.name, text);
+      idb("readwrite", st => st.put({ name: f.name, text }, "lut")).catch(() => {});
+      S.camLook = "lut"; save(); renderLooks(); lutShown = null; applyCamView();
+      if (!lutPainter(document.createElement("canvas"))) toast("This browser can't draw LUTs, so the look stays natural. Chrome, Edge and Safari can.", null, 6000);
+    } catch (err) { toast(esc(err.message), null, 6000); applyCamView(); }
+  });
+  // Draws a video frame through the LUT on the graphics card. draw() takes the part of the frame to show.
+  function lutPainter(canvas) {
+    const gl = camLut && canvas.getContext("webgl2", { premultipliedAlpha: false, antialias: false }); if (!gl) return null;
+    const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return o; };
+    const pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, `#version 300 es
+in vec2 p; uniform vec4 rect; out vec2 uv; void main() { uv = rect.xy + p * rect.zw; gl_Position = vec4(p * 2. - 1., 0., 1.); }`));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float; precision highp sampler3D; in vec2 uv; uniform sampler2D img; uniform sampler3D lut; uniform float n; uniform vec3 lo, hi; out vec4 o;
+void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o = vec4(texture(lut, (c * (n - 1.) + .5) / n).rgb, 1.); }`));
+    gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
+    gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const clampTex = t => { for (const a of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(t, a, gl.CLAMP_TO_EDGE); gl.texParameteri(t, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(t, gl.TEXTURE_MAG_FILTER, gl.LINEAR); };
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_3D, gl.createTexture()); clampTex(gl.TEXTURE_3D);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, camLut.n, camLut.n, camLut.n, 0, gl.RGBA, gl.UNSIGNED_BYTE, camLut.data);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); clampTex(gl.TEXTURE_2D);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.uniform1i(gl.getUniformLocation(pr, "img"), 0); gl.uniform1i(gl.getUniformLocation(pr, "lut"), 1);
+    gl.uniform1f(gl.getUniformLocation(pr, "n"), camLut.n); gl.uniform3fv(gl.getUniformLocation(pr, "lo"), camLut.min); gl.uniform3fv(gl.getUniformLocation(pr, "hi"), camLut.max);
+    const rect = gl.getUniformLocation(pr, "rect");
+    return { draw(v, sx, sy, sw, sh2, vw, vh) {
+      if (gl.isContextLost()) return;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v);
+      gl.uniform4f(rect, sx / vw, 1 - (sy + sh2) / vh, sw / vw, sh2 / vh);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    } };
+  }
+  // The live preview through the LUT: a canvas in place of the camera's own picture.
+  let lutShown = null;
+  function lutPreview() {
+    const on = !!camStream && lookCss() === "lut", c = $("#cam-lut"), v = $("#cam");
+    $("#cam-wrap").classList.toggle("lut-on", on && !!lutShown); 
+    if (!on) { lutShown = null; c.hidden = true; $("#cam-wrap").classList.remove("lut-on"); return; }
+    if (lutShown) return;
+    // A canvas keeps its first kind of drawing for good, so each LUT gets a fresh one.
+    const fresh = c.cloneNode(); c.replaceWith(fresh);
+    const me = lutShown = lutPainter(fresh); if (!me) { fresh.hidden = true; return; }
+    fresh.hidden = false; $("#cam-wrap").classList.add("lut-on");
+    const tick = () => {
+      if (lutShown !== me) return;
+      if (v.readyState >= 2 && v.videoWidth) {
+        const k = Math.min(1, 1280 / v.videoWidth), w = Math.round(v.videoWidth * k), h = Math.round(v.videoHeight * k);
+        if (fresh.width !== w || fresh.height !== h) { fresh.width = w; fresh.height = h; }
+        me.draw(v, 0, 0, v.videoWidth, v.videoHeight, v.videoWidth, v.videoHeight);
+      }
+      requestAnimationFrame(tick);
+    };
+    tick();
+  }
   const shortFmt = () => S.camFmt === "short";
   function setCamSetup(on) { document.body.classList.toggle("cam-setup", !!(on && camStream && (!narr || camTake()) && !recorder)); applyCamView(); }
   async function openCamSetup() { if (await startCam()) setCamSetup(true); }
@@ -1860,7 +1947,10 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     const f = e.target.closest("[data-camfmt]"); if (!f) return;
     S.camFmt = f.dataset.camfmt; save(); applyCamView();
   });
-  $("#q-look").addEventListener("change", e => { S.camLook = e.target.value; save(); applyCamView(); });
+  $("#q-look").addEventListener("change", e => {
+    if (e.target.value === "__load") { applyCamView(); return $("#lut-file").click(); }
+    S.camLook = e.target.value; save(); applyCamView();
+  });
   $("#q-cam").addEventListener("change", e => { $("#s-cam").value = e.target.value; $("#s-cam").dispatchEvent(new Event("change")); });
   $("#q-mic").addEventListener("change", e => { $("#s-mic").value = e.target.value; $("#s-mic").dispatchEvent(new Event("change")); });
 
@@ -1878,12 +1968,14 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
       ow = 1080; oh = 1920;
     }
     const c = document.createElement("canvas"); c.width = ow; c.height = oh;
-    const ctx = c.getContext("2d");
-    if (look !== "none" && !("filter" in ctx)) toast("This browser can't paint the look into the video, so it's recorded natural. Chrome and Edge can.", null, 6000);
+    const lut = look === "lut" ? lutPainter(c) : null;
+    if (look === "lut" && !lut) { toast("This browser can't draw your LUT, so this take is recorded natural.", null, 6000); if (!shortFmt()) return camStream; }
+    const ctx = lut ? null : c.getContext("2d");
+    if (ctx && look !== "none" && look !== "lut" && !("filter" in ctx)) toast("This browser can't paint the look into the video, so it's recorded natural. Chrome and Edge can.", null, 6000);
     let alive = true;
     const draw = () => {
       if (!alive) return;
-      if (v.readyState >= 2) { ctx.filter = look; ctx.drawImage(v, sx, sy, cw, ch, 0, 0, ow, oh); }
+      if (v.readyState >= 2) { if (lut) lut.draw(v, sx, sy, cw, ch, sw, sh); else { ctx.filter = look === "lut" ? "none" : look; ctx.drawImage(v, sx, sy, cw, ch, 0, 0, ow, oh); } }
       setTimeout(draw, 1000 / 30);
     };
     draw();
@@ -3282,6 +3374,7 @@ The reply includes a "url" — share it with me.`;
   if (key) setTimeout(checkAutoTime, 0);
   $("#popout").hidden = !window.documentPictureInPicture;
   applySettings(); setPlayUi(); setupHelp(); renderFolder();
+  idb("readonly", st => st.get("lut")).then(l => { if (!l) return; setLut(l.name, l.text); renderLooks(); applyCamView(); }).catch(() => {});
   if (canPickFolder) idb("readonly", st => st.get("takesDir")).then(h => { takesDir = h || null; renderFolder(); }).catch(() => {});
 
   (async () => {

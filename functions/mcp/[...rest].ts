@@ -60,8 +60,15 @@ const TOOLS = [
         limit: { type: "number", description: "How many, default 10." },
         script_id: { type: "string", description: "Only takes of this script." },
         keepers_only: { type: "boolean", description: "Only takes the user starred as keepers." },
+        shorts_requested: { type: "boolean", description: "Only takes the user pressed Make short on and that aren't made yet." },
       },
     },
+  },
+  {
+    name: "update_short",
+    title: "Report on a requested short",
+    description: "The user can press Make short on a take in the prompter. Set it to working when you start, then done with a note saying where the finished file is (or failed with the reason). The prompter shows this beside the take.",
+    inputSchema: { type: "object", properties: { id: { type: "string", description: "Take id." }, state: { type: "string", enum: ["working", "done", "failed"] }, note: { type: "string", description: "One short line for the user, such as where the file was saved." } }, required: ["id", "state"] },
   },
   {
     name: "get_take",
@@ -126,9 +133,17 @@ async function callTool(name: string, args: any, env: Env, origin: string, inbox
     const where = ["inbox = ?"], binds: unknown[] = [inbox];
     if (args?.script_id) { where.push("script_id = ?"); binds.push(String(args.script_id)); }
     if (args?.keepers_only) where.push("kept = 1");
+    if (args?.shorts_requested) where.push("short_state = 'requested'");
     const { results } = await d.prepare(`SELECT * FROM takes WHERE ${where.join(" AND ")} ORDER BY created_at DESC LIMIT ${limit}`).bind(...binds).all();
     if (!results.length) return text("No takes recorded yet. The user records them on the prompter with the camera button.");
     return text(results.map((r: any) => describeTake(r, false)).join("\n\n"));
+  }
+  if (name === "update_short") {
+    const state = ["working", "done", "failed"].includes(args?.state) ? args.state : null;
+    if (!state) return text("state must be working, done or failed.", true);
+    const r = await d.prepare("UPDATE takes SET short_state = ?, short_note = ?, short_at = ? WHERE id = ? AND inbox = ?")
+      .bind(state, String(args?.note ?? "").trim().slice(0, 500) || null, Date.now(), String(args?.id || ""), inbox).run();
+    return text(`Take ${args?.id} marked ${state}.`);
   }
   if (name === "get_take") {
     const row = args?.id

@@ -102,6 +102,10 @@ export async function db(env: Env) {
   // v1 had a single shared inbox: add the owner column and hand old scripts to the PROMPTER_KEY inbox.
   try { await DB.prepare("ALTER TABLE scripts ADD COLUMN inbox VARCHAR(64)").run(); } catch { /* already there */ }
   try { await DB.prepare("CREATE INDEX scripts_inbox ON scripts (inbox, created_at)").run(); } catch { /* already there */ }
+  // "Make short": the person asks their AI to turn a take into a short. requested -> done (or failed).
+  try { await DB.prepare("ALTER TABLE takes ADD COLUMN short_state VARCHAR(16)").run(); } catch { /* already there */ }
+  try { await DB.prepare("ALTER TABLE takes ADD COLUMN short_note VARCHAR(500)").run(); } catch { /* already there */ }
+  try { await DB.prepare("ALTER TABLE takes ADD COLUMN short_at BIGINT").run(); } catch { /* already there */ }
   if (env.PROMPTER_KEY) {
     const owner = await hashKey(env.PROMPTER_KEY);
     if (!(await DB.prepare("SELECT id FROM inboxes WHERE id = ?").bind(owner).first())) {

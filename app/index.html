@@ -89,6 +89,12 @@ body.points.dim-spoken .w.spoken { color: inherit; }
 #guide::before { left: 1.6vw; border-left: 13px solid var(--accent); }
 #guide::after { right: 1.6vw; border-right: 13px solid var(--accent); }
 .no-guide #guide { opacity: 0; }
+/* Pace light: the reading line turns red while you're going faster than your usual pace. */
+body.pace-fast #guide::before { border-left-color: #ff5a4e; }
+body.pace-fast #guide::after { border-right-color: #ff5a4e; }
+body.pace-fast #guide-band { background: color-mix(in srgb, #ff5a4e 14%, transparent); }
+#pace-tag { position: absolute; right: 1.6vw; top: calc(var(--size) * var(--lh) * .5 + 14px); font: 600 12px Inter, system-ui, sans-serif; color: #ff5a4e; opacity: 0; transition: opacity .3s; white-space: nowrap; }
+body.pace-fast #pace-tag { opacity: 1; }
 #guide-band {
   position: absolute; left: 0; right: 0; top: var(--guide); height: calc(var(--size) * var(--lh));
   background: color-mix(in srgb, var(--accent) 7%, transparent); pointer-events: none; z-index: 1; transition: opacity .3s;
@@ -211,6 +217,11 @@ body.cam-setup #cam-setup { display: flex; }
 #q-rec .rec-dot { width: 10px; height: 10px; border-radius: 50%; background: #fff; }
 #cam-setup .q-delay { display: flex; align-items: center; gap: 6px; font: 600 13px Inter, system-ui, sans-serif; white-space: nowrap; }
 #cam-setup .q-delay input { width: 72px; height: 36px; padding: 0 8px; }
+#sync-ov { position: fixed; left: 50%; top: 86px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 14px; padding: 14px 16px 14px 20px; border-radius: 16px; max-width: calc(100vw - 32px); }
+#sync-ov[hidden] { display: none; }
+#sync-ov b { display: block; font-size: 17px; }
+#sync-ov small { display: block; font-size: 13px; color: var(--ui-mute); margin-top: 2px; }
+#sync-ov .big { font: 700 34px/1 Inter, system-ui, sans-serif; min-width: 34px; text-align: center; color: var(--accent); }
 #cam-setup .q-off { height: 36px; width: 36px; padding: 0; }
 #rec-pill {
   position: fixed; top: 66px; left: 50%; transform: translateX(-50%); z-index: 45; display: flex; align-items: center; gap: 8px;
@@ -516,7 +527,7 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: 11.5px; background: r
   <div id="scroller"><div id="text"></div></div>
   <div class="fade top"></div>
   <div class="fade bottom"></div>
-  <div id="guide"></div>
+  <div id="guide"><span id="pace-tag">Slow down</span></div>
   <div id="countdown"></div>
   <div id="heard" aria-live="polite"></div>
   <div id="empty">
@@ -632,12 +643,14 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: 11.5px; background: r
     <button data-act="cam-off" title="Turn camera off" aria-label="Turn camera off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
 </div>
+<div id="sync-ov" class="glass" role="status" hidden><span class="big" id="sync-big"></span><span><b id="sync-msg"></b><small id="sync-sub"></small></span><button class="btn" data-act="sync-cancel" id="sync-cancel">Cancel</button></div>
 <div id="cam-setup" class="glass" aria-label="Camera setup">
   <div class="cseg" id="q-fmt" role="group" aria-label="Format"><button data-camfmt="wide" title="Landscape, for YouTube">16:9</button><button data-camfmt="short" title="Vertical, for YouTube Shorts, Reels and TikTok">9:16 Shorts</button></div>
   <select class="field" id="q-look" title="Colour look, baked into the video" aria-label="Look"></select>
   <select class="field" id="q-cam" title="Camera" aria-label="Camera"></select>
   <select class="field" id="q-mic" title="Microphone" aria-label="Microphone"></select>
   <label class="q-delay" title="If your voice comes after your lips move, set how late it is (ms) and every camera take is fixed when it's saved">Voice delay <input type="number" class="field" id="q-delay" step="10" min="-2000" max="2000"> ms</label>
+  <button class="btn" data-act="sync-check" title="Clap three times on camera and Prompter measures how late your voice is">Check sync</button>
   <button class="btn" id="q-rec" data-act="record" title="Start recording (R)"><span class="rec-dot"></span>Record</button>
   <button class="btn q-off" data-act="cam-off" title="Turn camera off" aria-label="Turn camera off"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
 </div>
@@ -734,6 +747,7 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: 11.5px; background: r
     <div class="row"><span>Show reading line</span><label class="toggle"><input type="checkbox" id="t-guide"><i></i></label></div>
     <div class="row"><span>Fade words already read</span><label class="toggle"><input type="checkbox" id="t-dim"><i></i></label></div>
     <div class="row"><span>3‑2‑1 countdown</span><label class="toggle"><input type="checkbox" id="t-countdown"><i></i></label></div>
+    <div class="row"><span>Pace light<small style="display:block;color:var(--ui-mute);font-size:12px">In voice mode the reading line turns red when you speed up past your usual pace. It learns your pace as you read.</small></span><label class="toggle"><input type="checkbox" id="t-pace"><i></i></label></div>
     <div class="row"><span>Enhance your voice<small style="display:block;color:var(--ui-mute);font-size:12px">On voiceovers and camera takes: removes noise, evens out your voice and sets podcast loudness. Your original is kept too.</small></span><label class="toggle"><input type="checkbox" id="t-enhance"><i></i></label></div>
     <div class="row"><span>Mirror horizontally</span><label class="toggle"><input type="checkbox" id="t-mirrorx"><i></i></label></div>
     <div class="row"><span>Flip vertically</span><label class="toggle"><input type="checkbox" id="t-mirrory"><i></i></label></div>
@@ -809,6 +823,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
       <div class="seg" id="rv-hear" hidden><span>Hear</span><button data-hear="0">Enhanced</button><button data-hear="1">Original</button></div>
       <button class="btn" data-act="rv-bed" id="rv-bed" hidden></button>
       <button class="btn" data-act="rv-merge" id="rv-merge" hidden title="Makes a copy of the video with your voice on it. The picture is copied untouched.">Save video with voice</button>
+      <button class="btn" data-act="rv-short" id="rv-short" hidden title="Ask Claude to turn this take into a finished short">🎬 Make short</button>
       <button class="btn" data-act="rv-discard">Discard</button>
       <button class="btn solid" data-act="rv-retake">Retake</button>
       <button class="btn primary" data-act="rv-keep" id="rv-keep" style="height:44px">★ Keep</button>
@@ -850,7 +865,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
   const small = matchMedia("(max-width: 720px)").matches;
   const DEFAULTS = {
     theme: "night", font: "sans", size: small ? 38 : 60, lh: 1.45, measure: 90, guide: 34, center: false,
-    showGuide: true, dim: true, countdown: true, enhance: true, hearOriginal: false, mergeSound: true, voiceDelay: 0, mirrorX: false, mirrorY: false, autoload: true,
+    showGuide: true, dim: true, countdown: true, enhance: true, hearOriginal: false, mergeSound: true, voiceDelay: 0, pace: true, mirrorX: false, mirrorY: false, autoload: true,
     mode: "SpeechRecognition" in window || "webkitSpeechRecognition" in window ? "voice" : "auto", speed: 10, lang: navigator.language?.startsWith("en-GB") ? "en-GB" : "en-US",
   };
   const S = Object.assign({}, DEFAULTS, store.get("settings", {}));
@@ -905,7 +920,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     el.addEventListener("change", () => { S[key] = el.checked; save(); applySettings(); });
   };
   bindToggle("#t-center", "center"); bindToggle("#t-guide", "showGuide"); bindToggle("#t-dim", "dim");
-  bindToggle("#t-countdown", "countdown"); bindToggle("#t-enhance", "enhance"); bindToggle("#t-mirrorx", "mirrorX"); bindToggle("#t-mirrory", "mirrorY");
+  bindToggle("#t-countdown", "countdown"); bindToggle("#t-pace", "pace"); bindToggle("#t-enhance", "enhance"); bindToggle("#t-mirrorx", "mirrorX"); bindToggle("#t-mirrory", "mirrorY");
   bindToggle("#t-autoload", "autoload");
   $("#s-lang").value = S.lang;
   $("#s-lang").addEventListener("change", e => { S.lang = e.target.value; save(); applySettings(); if (recog) { stopVoice(); if (playing) startVoice(); } });
@@ -934,7 +949,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     const row = $(id).closest(".slider").querySelector(".row");
     addReset([k], row, row.querySelector("output"), () => { $(id).value = S[k]; });
   });
-  [["#t-center", "center"], ["#t-guide", "showGuide"], ["#t-dim", "dim"], ["#t-countdown", "countdown"], ["#t-enhance", "enhance"],
+  [["#t-center", "center"], ["#t-guide", "showGuide"], ["#t-dim", "dim"], ["#t-countdown", "countdown"], ["#t-pace", "pace"], ["#t-enhance", "enhance"],
    ["#t-mirrorx", "mirrorX"], ["#t-mirrory", "mirrorY"], ["#t-autoload", "autoload"]].forEach(([id, k]) => {
     const tog = $(id).closest(".toggle");
     addReset([k], tog.parentNode, tog, () => { $(id).checked = !!S[k]; });
@@ -1347,6 +1362,28 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     voiceTarget = Math.max(0, Math.min(maxPos, targetFor(cursor)));
     if (cursor >= words.length) setTimeout(() => { if (cursor >= words.length && playing) wrap(); }, 1500);
   }
+  // Pace light: words per minute over the last 8 seconds, against your usual pace (learned, kept between sessions).
+  let paceLog = [], paceRates = [];
+  const setPaceFast = on => document.body.classList.toggle("pace-fast", !!on);
+  function finishPace() {
+    if (paceRates.length >= 20) {
+      const m = paceRates.slice().sort((a, b) => a - b)[paceRates.length >> 1];
+      S.paceNormal = Math.round(Math.max(110, Math.min(210, S.paceNormal ? S.paceNormal * 0.7 + m * 0.3 : m))); save();
+    }
+    paceRates = [];
+  }
+  setInterval(() => {
+    if (!(S.pace && playing && S.mode === "voice" && words.length)) { if (paceLog.length) finishPace(); paceLog = []; return setPaceFast(false); }
+    const now = performance.now(), last = paceLog.at(-1);
+    if (last && (cursor - last[1] > 12 || cursor < last[1])) paceLog = []; // a jump or a restart isn't speaking speed
+    paceLog.push([now, cursor]);
+    while (now - paceLog[0][0] > 8000) paceLog.shift();
+    if (now - paceLog[0][0] < 6000) return;
+    const wpm = (cursor - paceLog[0][1]) / ((now - paceLog[0][0]) / 60000);
+    if (wpm > 60) paceRates.push(wpm);
+    const normal = S.paceNormal || 160, fast = document.body.classList.contains("pace-fast");
+    setPaceFast(wpm > normal * (fast ? 1.08 : 1.18)); // a little give, so it doesn't flicker
+  }, 500);
   function similar(a, b) {
     if (a === b) return true;
     if (a.length < 4 || b.length < 4) return false;
@@ -1984,6 +2021,85 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
     camOut = me;
     return new MediaStream([...vt, ...camStream.getAudioTracks()]);
   }
+  // Sync check: record a few seconds of claps through the same path as a real take, then find each clap
+  // in the sound (a sharp spike) and in the picture (the frame where the hands stop), and set Voice delay to the gap.
+  let syncRun = null;
+  const syncUi = (big, msg, sub, btn = "Cancel") => { $("#sync-ov").hidden = false; $("#sync-big").textContent = big; $("#sync-msg").textContent = msg; $("#sync-sub").textContent = sub; $("#sync-cancel").textContent = btn; };
+  function endSync() { syncRun?.stop?.(); syncRun = null; $("#sync-ov").hidden = true; }
+  async function syncCheck() {
+    if (syncRun || recorder || !camStream) return;
+    if (!camStream.getAudioTracks().length) return toast("Prompter can't hear a mic, so there's nothing to line up.", null, 5000);
+    const run = syncRun = { cancelled: false };
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    for (const n of [3, 2, 1]) { if (run.cancelled) return; syncUi(n, "Get ready to clap", "Hands in front of your chest, in view of the camera."); await wait(800); }
+    const stream = recStream(), out = camOut;
+    const chunks = [], rec = new MediaRecorder(stream, recMime() ? { mimeType: recMime() } : undefined);
+    rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    const done = new Promise(r => (rec.onstop = r));
+    run.stop = () => { run.cancelled = true; if (rec.state !== "inactive") rec.stop(); out?.stop(); };
+    rec.start(250);
+    for (let i = 7; i > 0; i--) { if (run.cancelled) return; syncUi("👏", "Clap three times, slowly", `Hold your hands together for a moment after each clap. ${i}s`); await wait(1000); }
+    if (run.cancelled) return;
+    rec.stop(); out?.stop(); await done;
+    syncUi("…", "Measuring", "Finding your claps in the sound and the picture.");
+    try {
+      const r = await measureClaps(new Blob(chunks, { type: (chunks[0]?.type || recMime() || "video/webm").split(";")[0] }));
+      if (run.cancelled) return;
+      if (!r.ok) { syncUi("?", "Couldn't line up the claps", r.why, "Close"); syncRun = { stop() {} }; return; }
+      const was = S.voiceDelay || 0, ms = Math.abs(r.ms) < 20 ? 0 : Math.round(r.ms / 10) * 10;
+      S.voiceDelay = ms; save(); showDelay(); endSync();
+      toast(`Voice delay set to <b>${ms} ms</b>${was !== ms ? ` (was ${was})` : ""}. ${ms > 0 ? `Your voice reached Prompter ${ms} ms after the picture` : ms < 0 ? `Your voice reached Prompter ${-ms} ms before the picture` : "Your voice and picture already line up"}, measured from ${r.n} claps.`,
+        () => { S.voiceDelay = was; save(); showDelay(); }, 12000, "Undo");
+    } catch (e) { if (!run.cancelled) { syncUi("!", "The check didn't work", e.message || "Try again.", "Close"); syncRun = { stop() {} }; } }
+  }
+  async function measureClaps(blob) {
+    const { Input, ALL_FORMATS, BlobSource, AudioBufferSink, CanvasSink } = await import("./vendor/mediabunny.js");
+    const input = new Input({ formats: ALL_FORMATS, source: new BlobSource(blob) });
+    try {
+      // Sound: loudness in 2 ms steps, then sharp rises well above the room.
+      const at = await input.getPrimaryAudioTrack(), vt = await input.getPrimaryVideoTrack();
+      if (!at || !vt) return { ok: false, why: "The recording had no sound or no picture." };
+      const BIN = 0.002, env = [];
+      for await (const { buffer, timestamp } of new AudioBufferSink(at).buffers()) {
+        const d = buffer.getChannelData(0), sr = buffer.sampleRate;
+        for (let i = 0; i < d.length; i++) { const b = Math.floor((timestamp + i / sr) / BIN); const v = Math.abs(d[i]); if (!(env[b] >= v)) env[b] = v; }
+      }
+      for (let i = 0; i < env.length; i++) env[i] ||= 0;
+      const sorted = env.slice().sort((a, b) => a - b), floor = sorted[Math.floor(sorted.length * 0.5)], top = sorted[Math.floor(sorted.length * 0.999)];
+      const thr = Math.max(floor * 6, top * 0.35), onsets = [];
+      for (let i = 1; i < env.length; i++) {
+        if (env[i] < thr) continue;
+        const t = i * BIN; if (onsets.length && t - onsets.at(-1) < 0.35) continue;
+        let j = i; while (j > 0 && env[j - 1] > thr * 0.25 && i - j < 10) j--; // back to where the spike starts
+        onsets.push(j * BIN);
+      }
+      if (onsets.length < 2) return { ok: false, why: "Prompter didn't hear clear claps. Clap louder, closer to the mic." };
+      // Picture: how much each small frame differs from the one before.
+      const frames = []; let prev = null;
+      for await (const { canvas, timestamp } of new CanvasSink(vt, { width: 64, height: 36, fit: "fill" }).canvases()) {
+        const px = canvas.getContext("2d").getImageData(0, 0, 64, 36).data, g = new Float32Array(64 * 36);
+        for (let i = 0; i < g.length; i++) g[i] = px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11;
+        let m = 0; if (prev) for (let i = 0; i < g.length; i++) m += Math.abs(g[i] - prev[i]);
+        frames.push([timestamp, m]); prev = g;
+      }
+      // Each clap: the frame where fast movement suddenly stops (hands meet and hold), near its sound.
+      const gaps = [];
+      for (const a of onsets) {
+        let best = null;
+        for (let k = 1; k < frames.length - 2; k++) {
+          const [t, m] = frames[k]; if (t < a - 1 || t > a + 0.5) continue;
+          const score = m - Math.max(frames[k + 1][1], frames[k + 2][1]);
+          if (!best || score > best.score) best = { t, score, m };
+        }
+        if (best && best.score > best.m * 0.5) gaps.push(a - best.t);
+      }
+      if (gaps.length < 2) return { ok: false, why: "Prompter couldn't see your hands meet. Clap in front of your chest and hold them together for a moment." };
+      gaps.sort((x, y) => x - y);
+      const mid = gaps[gaps.length >> 1], close = gaps.filter(g => Math.abs(g - mid) < 0.07);
+      if (close.length < 2) return { ok: false, why: "The claps didn't agree with each other. Try again, slowly, with a pause between claps." };
+      return { ok: true, ms: Math.round(close.reduce((x, y) => x + y, 0) / close.length * 1000), n: close.length };
+    } finally { input.dispose?.(); }
+  }
   async function restartCam() {
     if (!camStream || recorder) return;
     camStream.getTracks().forEach(t => t.stop()); camStream = null;
@@ -2445,6 +2561,8 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
       : t.saved ? "Downloaded to your Downloads folder"
       : `● Only in this tab until you keep or download it${canPickFolder ? `<button data-act="takes-save">${takesDir ? "Save to your folder" : "Save takes automatically"}</button>` : ""}`;
     $("#rv-keep").textContent = t.saved ? "★ Keep" : "★ Keep and download";
+    $("#rv-short").hidden = !canShort(t);
+    $("#rv-short").textContent = t.short === "failed" ? "🎬 Try short again" : shortLabel(t);
     const more = (t.narration ? `It's your voice only, starting at ${clock(t.narration.startMs)} in ${t.narration.video}. ` : "")
       + (t.guide ? `It's you on camera, filmed from ${clock(t.guide.startMs)} in ${t.guide.video} (the guide video isn't in it). ` : "")
       + (key ? "Your AI can find it with the get_take tool." : "");
@@ -2459,6 +2577,36 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
   $("#rv-flubs").addEventListener("click", e => { const b = e.target.closest("[data-seek]"); if (b) { const v = $("#review-video"); v.currentTime = +b.dataset.seek; v.play().catch(() => {}); } });
   $("#review").addEventListener("click", e => { if (e.target.id === "review") closeReview(); });
 
+  // Make short: flags a take in the inbox so Claude picks it up ("make my shorts"), then shows how it's going.
+  const SHORT_WORD = { requested: "🎬 Short requested", working: "🎬 Making short…", done: "🎬 Short ready", failed: "🎬 Short failed" };
+  const canShort = t => !!key && !!t.scriptId && !t.narration && !/^audio\//.test(t.blob.type);
+  const shortLabel = t => (t.short === "done" ? "🎬 Make the short again" : t.short === "requested" || t.short === "working" ? "🎬 Short requested ✓" : "🎬 Make short");
+  async function makeShort(t) {
+    if (t.short === "requested" || t.short === "working") return toast("That short is already asked for. In Claude, say <b>“make my shorts”</b>.", null, 6000);
+    t.short = "requested"; t.shortNote = ""; renderTakes(); if (reviewing === t) reviewWhere(t);
+    if (!t.kept) await keepTake(t); else if (t.ready) await t.ready;
+    await report(t); await takeApi(t, "PUT", { short: "requested" });
+    if (!t.remoteId) { t.short = null; renderTakes(); if (reviewing === t) reviewWhere(t); return toast("Couldn't reach your inbox, so the short wasn't requested. Try again in a moment.", null, 6000); }
+    toast(`Short requested for take ${t.n}. In Claude, say <b>“make my shorts”</b>.${t.inFolder ? "" : " Keep the downloaded file in Downloads or Movies so Claude can find it."}`, null, 10000);
+  }
+  let shortPollAt = 0;
+  async function pollShorts() {
+    const waiting = takes.filter(t => t.remoteId && (t.short === "requested" || t.short === "working"));
+    if (!key || !waiting.length || Date.now() - shortPollAt < 15000) return;
+    shortPollAt = Date.now();
+    try {
+      const r = await fetch("/api/takes", { headers: { authorization: "Bearer " + key } }); if (!r.ok) return;
+      const rows = (await r.json()).takes || [];
+      let changed = false;
+      for (const t of waiting) {
+        const row = rows.find(x => x.id === t.remoteId); if (!row || !row.short_state || row.short_state === t.short) continue;
+        t.short = row.short_state; t.shortNote = row.short_note || ""; changed = true;
+        if (t.short === "done") toast(`Your short from take ${t.n} is ready.${t.shortNote ? " " + esc(t.shortNote) : ""}`, null, 15000);
+        if (t.short === "failed") toast(`Claude couldn't make the short from take ${t.n}.${t.shortNote ? " " + esc(t.shortNote) : ""}`, null, 15000);
+      }
+      if (changed) { renderTakes(); if (reviewing) reviewWhere(reviewing); }
+    } catch {}
+  }
   // The takes list: grouped by script, each row saying in words where the take is. Buttons only ever do things.
   let takeMenu = null; const takesOpen = new Set();
   const takeState = t => t.enhancing != null ? ["", `${t.enhanced?.synced || !S.enhance ? "Syncing" : "Enhancing"}…`, "Being cleaned up; it saves when that's done"]
@@ -2475,11 +2623,12 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
     for (const t of takes.slice().reverse()) { if (!groups.has(t.title)) groups.set(t.title, []); groups.get(t.title).push(t); }
     const row = t => { const [cls, word, tip] = takeState(t); return `<div class="take${t.kept ? " kept" : ""}" data-take="${t.id}" title="Review this take">
       <span class="th">${t.thumb ? `<img src="${t.thumb}" alt="">` : t.narration || /^audio/.test(t.blob.type) ? "🎙" : "▶"}</span>
-      <span class="tt"><b>${t.narration ? "Narration" : "Take"} ${t.n}${t.section ? ` · section ${t.section.n}` : ""}</b>${t.kept ? '<i class="keeper">★ Keeper</i>' : ""}<small>${new Date(t.id).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · ${clock(t.dur)}${t.flubs.length ? ` · ${t.flubs.length} flub${t.flubs.length > 1 ? "s" : ""}` : ""}</small></span>
+      <span class="tt"><b>${t.narration ? "Narration" : "Take"} ${t.n}${t.section ? ` · section ${t.section.n}` : ""}</b>${t.kept ? '<i class="keeper">★ Keeper</i>' : ""}<small>${new Date(t.id).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · ${clock(t.dur)}${t.flubs.length ? ` · ${t.flubs.length} flub${t.flubs.length > 1 ? "s" : ""}` : ""}${t.short ? ` · ${SHORT_WORD[t.short]}` : ""}</small></span>
       <span class="st ${cls}" title="${esc(tip)}">${word}</span>
       <button data-do="dl" title="${t.saved ? "Download again" : "Download"}" aria-label="Download take ${t.n}">${DL_ICON}</button>
       <button data-do="menu" title="More" aria-label="More for take ${t.n}" aria-expanded="${takeMenu === t.id}">⋯</button>
       ${takeMenu === t.id ? `<div class="take-menu" role="menu">
+        ${canShort(t) ? `<button role="menuitem" data-do="short">${shortLabel(t)}</button>` : ""}
         <button role="menuitem" data-do="star">${t.kept ? "Remove keeper star" : "★ Mark as keeper"}</button>
         ${t.enhanced ? `<button role="menuitem" data-do="dl-orig">Download original</button>` : ""}
         ${t.narration ? `<button role="menuitem" data-do="merge">Save video with this voice</button>` : ""}
@@ -2500,6 +2649,7 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
     if (act === "dl") downloadTake(t);
     else if (act === "dl-orig") downloadTake(t, true);
     else if (act === "merge") { closeDrawers(); mergeTake(t); }
+    else if (act === "short") makeShort(t);
     else if (act === "star") { if (t.kept) { t.kept = false; takeApi(t, "PUT", { kept: false }); } else keepTake(t); }
     else if (act === "del") {
       renderTakes();
@@ -2568,7 +2718,7 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
       online = false;
       if (e.status === 401) { store.set("rejected-key", key); setKey(""); toast("That key didn't work. Check you pasted the whole link.", null, 4000); }
     }
-    setStatus(); renderList();
+    setStatus(); renderList(); pollShorts();
   }
 
   // When the open script changes on the server (usually your AI revising it), swap it in without losing your place.
@@ -3251,6 +3401,9 @@ The reply includes a "url" — share it with me.`;
     "rv-merge": () => { if (reviewing) mergeTake(reviewing); },
     "rv-bed": () => { const t = reviewing; if (!t) return; t.keepSound = !keepSoundFor(t); if (!t.narration?.voiced) { S.mergeSound = t.keepSound; save(); } mergeUi(t); },
     "takes-save": saveAllTakes,
+    "sync-check": syncCheck,
+    "sync-cancel": endSync,
+    "rv-short": () => { if (reviewing) makeShort(reviewing); },
     "rv-discard": () => { if (reviewing && confirm("Discard this take?" + (reviewing.inFolder ? " The file is removed from your folder too." : ""))) { discardTake(reviewing); closeReview(); } },
     "rv-retake": () => { const sn = reviewing?.narration?.section; closeReview(); if (sn && timed()) { narrSec = sn.n - 1; syncSections(); } else restart(); startRec(); },
     "rv-next": () => { const sn = reviewing?.section; if (reviewing) keepTake(reviewing); closeReview(); if (sn) goToPart(sn.n); },

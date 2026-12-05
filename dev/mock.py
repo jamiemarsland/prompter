@@ -33,7 +33,9 @@ class H(http.server.SimpleHTTPRequestHandler):
     def do_PUT(s):
         o = json.loads(s.rfile.read(int(s.headers.get("content-length", 0)) or 0) or b"{}")
         for t in TAKES:
-            if s.path.endswith("/" + t["id"]): t.update(o)
+            if s.path.endswith("/" + t["id"]):
+                if "short" in o: t["short_state"] = o.pop("short"); t["short_note"] = o.pop("short_note", None)
+                t.update(o)
         for d in DB:
             if s.path.endswith("/" + d["id"]):
                 d["title"] = o.get("title", d["title"]); d["body"] = o.get("text", d["body"]); d["updated_at"] = int(time.time()*1000)

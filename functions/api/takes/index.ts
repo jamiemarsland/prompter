@@ -6,7 +6,7 @@ export async function GET(request: Request, { env }: Ctx) {
   const inbox = await inboxFor(request, env);
   if (inbox instanceof Response) return inbox;
   const { results } = await (await db(env))
-    .prepare("SELECT id, script_id, title, n, filename, folder, duration_ms, size, kept, created_at FROM takes WHERE inbox = ? ORDER BY created_at DESC LIMIT 60")
+    .prepare("SELECT id, script_id, title, n, filename, folder, duration_ms, size, kept, short_state, short_note, short_at, created_at FROM takes WHERE inbox = ? ORDER BY created_at DESC LIMIT 60")
     .bind(inbox)
     .all();
   return json({ takes: results });

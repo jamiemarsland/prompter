@@ -60,6 +60,10 @@ export function describeTake(t: any, full: boolean) {
     d.narration?.section ? `Section: this take starts at section ${d.narration.section} of ${d.narration.sections} in the script, whose cue is ${clock(d.narration.section_cue_ms || 0)} in the video.` : "",
     d.guide ? `Guide video: a camera take filmed while the video "${d.guide.video}" played muted as a guide (the guide is not in the take). The take starts at ${clock(d.guide.start_ms)} into that video${d.guide.section ? `, at section ${d.guide.section} of ${d.guide.sections} (cue ${clock(d.guide.section_cue_ms || 0)})` : ""}.${d.guide.video_url ? ` The video was played from this link: ${d.guide.video_url}` : ""}` : "",
     t.script_id ? `Script id: ${t.script_id}` : "",
+    t.short_state === "requested" ? "The user pressed Make short on this take: they want it made into a finished short. When you start, set it to working with update_short; when it's finished, set it to done with a note saying where the file is." : "",
+    t.short_state === "working" ? "A short is being made from this take." : "",
+    t.short_state === "done" ? `A short was made from this take.${t.short_note ? " " + t.short_note : ""}` : "",
+    t.short_state === "failed" ? `Making a short from this take failed.${t.short_note ? " " + t.short_note : ""}` : "",
     flubs.length ? `Flubs marked: ${flubs.length}` : "No flubs marked.",
   ].filter(Boolean);
   if (!full) return lines.join("\n");

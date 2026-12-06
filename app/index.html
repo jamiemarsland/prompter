@@ -222,6 +222,7 @@ body.cam-setup #cam-setup { display: flex; }
 #sync-ov b { display: block; font-size: 17px; }
 #sync-ov small { display: block; font-size: 13px; color: var(--ui-mute); margin-top: 2px; }
 #sync-ov .big { font: 700 34px/1 Inter, system-ui, sans-serif; min-width: 34px; text-align: center; color: var(--accent); }
+body.voice-fmt #cam-setup .q-cam-only { display: none; }
 #cam-setup .q-off { height: 36px; width: 36px; padding: 0; }
 #rec-pill {
   position: fixed; top: 66px; left: 50%; transform: translateX(-50%); z-index: 45; display: flex; align-items: center; gap: 8px;
@@ -645,12 +646,13 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: 11.5px; background: r
 </div>
 <div id="sync-ov" class="glass" role="status" hidden><span class="big" id="sync-big"></span><span><b id="sync-msg"></b><small id="sync-sub"></small></span><button class="btn" data-act="sync-cancel" id="sync-cancel">Cancel</button></div>
 <div id="cam-setup" class="glass" aria-label="Camera setup">
-  <div class="cseg" id="q-fmt" role="group" aria-label="Format"><button data-camfmt="wide" title="Landscape, for YouTube">16:9</button><button data-camfmt="short" title="Vertical, for YouTube Shorts, Reels and TikTok">9:16 Shorts</button></div>
-  <select class="field" id="q-look" title="Colour look, baked into the video" aria-label="Look"></select>
-  <select class="field" id="q-cam" title="Camera" aria-label="Camera"></select>
+  <div class="cseg" id="q-fmt" role="group" aria-label="Format"><button data-camfmt="wide" title="Landscape, for YouTube">16:9</button><button data-camfmt="short" title="Vertical, for YouTube Shorts, Reels and TikTok">9:16 Shorts</button><button data-camfmt="voice" title="Just your voice, no camera">🎙 Voice only</button></div>
+  <button class="btn" data-act="setup-video" title="Load a video and record your voice over it, with the script on screen">Over a video…</button>
+  <select class="field q-cam-only" id="q-look" title="Colour look, baked into the video" aria-label="Look"></select>
+  <select class="field q-cam-only" id="q-cam" title="Camera" aria-label="Camera"></select>
   <select class="field" id="q-mic" title="Microphone" aria-label="Microphone"></select>
-  <label class="q-delay" title="If your voice comes after your lips move, set how late it is (ms) and every camera take is fixed when it's saved">Voice delay <input type="number" class="field" id="q-delay" step="10" min="-2000" max="2000"> ms</label>
-  <button class="btn" data-act="sync-check" title="Clap three times on camera and Prompter measures how late your voice is">Check sync</button>
+  <label class="q-delay q-cam-only" title="If your voice comes after your lips move, set how late it is (ms) and every camera take is fixed when it's saved">Voice delay <input type="number" class="field" id="q-delay" step="10" min="-2000" max="2000"> ms</label>
+  <button class="btn q-cam-only" data-act="sync-check" title="Clap three times on camera and Prompter measures how late your voice is">Check sync</button>
   <button class="btn" id="q-rec" data-act="record" title="Start recording (R)"><span class="rec-dot"></span>Record</button>
   <button class="btn q-off" data-act="cam-off" title="Turn camera off" aria-label="Turn camera off"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
 </div>
@@ -1276,6 +1278,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     }
     S.mic = e.target.value; save();
     if (wantVoice) { stopVoice(); startVoice(); }
+    if (micStream && !recorder) { stopMic(); startMic(); }
     restartCam();
   });
   navigator.mediaDevices?.addEventListener?.("devicechange", listMics);
@@ -1879,7 +1882,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     b.toggle("cam-short", shortFmt());
     $("#cam").style.filter = lookCss() === "none" || lookCss() === "lut" ? "" : lookCss();
     lutPreview();
-    $$("#q-fmt [data-camfmt]").forEach(x => x.classList.toggle("on", x.dataset.camfmt === (shortFmt() ? "short" : "wide")));
+    $$("#q-fmt [data-camfmt]").forEach(x => x.classList.toggle("on", x.dataset.camfmt === (S.camFmt === "voice" ? "voice" : shortFmt() ? "short" : "wide")));
     $("#q-look").value = lookCss() === "lut" ? "lut" : LOOKS[S.camLook] ? S.camLook : "natural";
   }
   // Colour looks. The preview shows them live and the same filter is painted into every recorded frame.
@@ -1978,11 +1981,24 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
     tick();
   }
   const shortFmt = () => S.camFmt === "short";
-  function setCamSetup(on) { document.body.classList.toggle("cam-setup", !!(on && camStream && (!narr || camTake()) && !recorder)); applyCamView(); }
-  async function openCamSetup() { if (await startCam()) setCamSetup(true); }
-  $("#cam-setup").addEventListener("click", e => {
+  // Voice only: the setup bar without a camera, recording just the mic.
+  const voiceFmt = () => !narr && S.camFmt === "voice";
+  function setCamSetup(on) {
+    const voice = voiceFmt();
+    document.body.classList.toggle("cam-setup", !!(on && (voice ? micStream : camStream) && (!narr || camTake()) && !recorder));
+    document.body.classList.toggle("voice-fmt", voice);
+    applyCamView();
+  }
+  async function openCamSetup() {
+    if (voiceFmt()) { if (await startMic()) setCamSetup(true); }
+    else if (await startCam()) setCamSetup(true);
+  }
+  $("#cam-setup").addEventListener("click", async e => {
     const f = e.target.closest("[data-camfmt]"); if (!f) return;
-    S.camFmt = f.dataset.camfmt; save(); applyCamView();
+    const was = S.camFmt; S.camFmt = f.dataset.camfmt; save();
+    if (S.camFmt === "voice" && was !== "voice") { stopCam(); await openCamSetup(); }
+    else if (S.camFmt !== "voice" && was === "voice") { stopMic(); await openCamSetup(); }
+    else applyCamView();
   });
   $("#q-look").addEventListener("change", e => {
     if (e.target.value === "__load") { applyCamView(); return $("#lut-file").click(); }
@@ -2135,7 +2151,7 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
     if (recorder || recCountdown) return;
     if (takesDir && !(await folderReady())) toast("No access to your takes folder, so takes will download instead.", null, 4000);
     stopPreview(); stopPlayback();
-    const cam = !narr || camTake();
+    const cam = narr ? camTake() : S.camFmt !== "voice";
     if (cam ? !(await startCam()) : !(await startMic())) return;
     setCamSetup(false);
     if (playing) pause();
@@ -2161,11 +2177,11 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
         }
         else if (narrVideo.ended || narrVideo.currentTime >= (narrVideo.duration || Infinity) - 0.5) narrVideo.currentTime = 0;
         narrStartMs = Math.round(narrVideo.currentTime * 1000);
-        if (!cam) {
-          try { recorder = new MediaRecorder(micStream, { mimeType: audioMime(), audioBitsPerSecond: 192_000 }); }
-          catch { recorder = new MediaRecorder(micStream); }
-        }
         if (cam) narrVideo.muted = true; // a guide only: its sound would get into your mic
+      }
+      if (!cam) {
+        try { recorder = new MediaRecorder(micStream, { mimeType: audioMime(), audioBitsPerSecond: 192_000 }); }
+        catch { recorder = new MediaRecorder(micStream); }
       }
       if (cam) {
         // Only the camera and its mic: the guide video is never part of a camera take.
@@ -2281,7 +2297,7 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
     const ext = audioOnly ? (type.includes("mp4") ? "m4a" : "webm") : type.includes("mp4") ? "mp4" : "webm";
     const t = {
       id: Date.now(), n, title, dur: Date.now() - recStart, blob, url: URL.createObjectURL(blob), ext,
-      filename: `${title.replace(/[\\/:*?"<>|]+/g, "").slice(0, 60)} - ${audioOnly ? "narration" : recShort ? "short" : "take"} ${n}${secOf ? ` - section ${p2(secOf.n)}` : ""} - ${stamp(new Date(recStart))}.${ext}`,
+      filename: `${title.replace(/[\\/:*?"<>|]+/g, "").slice(0, 60)} - ${audioOnly ? (narr ? "narration" : "voice") : recShort ? "short" : "take"} ${n}${secOf ? ` - section ${p2(secOf.n)}` : ""} - ${stamp(new Date(recStart))}.${ext}`,
       flubs, words: timeline, scriptId: current && !current.local ? current.id : null, saved: false, kept: false, remoteId: null, inFolder: false,
       section: secOf, voiceDelay: audioOnly ? 0 : S.voiceDelay || 0,
       guide: !audioOnly && narr ? { video: narr.name, link: narr.remote ? narr.url : null, startMs: narrStartMs, section: secOf } : null,
@@ -2339,7 +2355,7 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
     t.enhancing = 0; enhanceUi(t); renderTakes();
     try {
       const { enhance } = await import("./enhance.js");
-      const cam = !t.narration, share = cam ? 0.75 : 1;
+      const cam = !t.narration && !/^audio\//.test(t.blob.type), share = cam ? 0.75 : 1;
       const r = await enhance(t.blob, { onProgress: p => { t.enhancing = p * share; enhanceUi(t); } });
       let blob = r.blob, ext = "wav";
       if (cam) {
@@ -2548,8 +2564,8 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
   // What each file of a take is called, best first.
   function takeFiles(t) {
     const files = [];
-    if (t.enhanced) files.push({ k: "best", name: t.enhanced.synced ? "Synced to your lips" : t.narration ? "Enhanced voice" : t.voiceDelay ? "Enhanced and synced" : "Enhanced", file: t.enhanced.filename });
-    files.push({ k: "orig", name: t.enhanced ? "Original, as recorded" : t.narration ? "Your voice" : "Your take", file: t.filename });
+    if (t.enhanced) files.push({ k: "best", name: t.enhanced.synced ? "Synced to your lips" : t.narration || /^audio\//.test(t.blob.type) ? "Enhanced voice" : t.voiceDelay ? "Enhanced and synced" : "Enhanced", file: t.enhanced.filename });
+    files.push({ k: "orig", name: t.enhanced ? "Original, as recorded" : t.narration || /^audio\//.test(t.blob.type) ? "Your voice" : "Your take", file: t.filename });
     return files;
   }
   function reviewWhere(t) {
@@ -3364,7 +3380,8 @@ The reply includes a "url" — share it with me.`;
       location.href = "mailto:?subject=" + encodeURIComponent("My Prompter link") + "&body=" + encodeURIComponent(body);
       markSaved();
     },
-    record: () => (recorder || recCountdown ? stopRec() : !narr && !camStream ? openCamSetup() : startRec()),
+    record: () => (recorder || recCountdown ? stopRec() : !narr && !document.body.classList.contains("cam-setup") && !camStream ? openCamSetup() : startRec()),
+    "setup-video": () => { stopCam(); stopMic(); document.body.classList.remove("cam-setup", "voice-fmt"); $("#narr-link-form").hidden = true; $("#narr-menu").hidden = false; },
     narrate: () => { $("#narr-link-form").hidden = true; $("#narr-menu").hidden = !$("#narr-menu").hidden; },
     home: () => goHome(),
     "narr-pick": () => { $("#narr-link-form").hidden = true; $("#narr-menu").hidden = !$("#narr-menu").hidden; },
@@ -3407,7 +3424,7 @@ The reply includes a "url" — share it with me.`;
     "rv-discard": () => { if (reviewing && confirm("Discard this take?" + (reviewing.inFolder ? " The file is removed from your folder too." : ""))) { discardTake(reviewing); closeReview(); } },
     "rv-retake": () => { const sn = reviewing?.narration?.section; closeReview(); if (sn && timed()) { narrSec = sn.n - 1; syncSections(); } else restart(); startRec(); },
     "rv-next": () => { const sn = reviewing?.section; if (reviewing) keepTake(reviewing); closeReview(); if (sn) goToPart(sn.n); },
-    "cam-off": () => { stopCam(); if (narr && S.filmMe) { S.filmMe = false; save(); applyFilmMe(); applyNarrSound(); } },
+    "cam-off": () => { if (voiceFmt() && !camStream) { stopMic(); document.body.classList.remove("cam-setup"); return; } stopCam(); if (narr && S.filmMe) { S.filmMe = false; save(); applyFilmMe(); applyNarrSound(); } },
     "cam-view": () => { const v = S.camView || "corner"; S.camView = CAM_VIEWS[(CAM_VIEWS.indexOf(v) + 1) % CAM_VIEWS.length]; save(); applyCamView(); },
     create: async () => {
       try {

@@ -2611,7 +2611,7 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
       reviewAudio.src = takeAudio(t); v.muted = !S.narrSound; v.volume = 0.6; v.src = t.narration.videoUrl; v.currentTime = t.narration.startMs / 1000;
     } else { reviewAudio.removeAttribute("src"); v.muted = false; v.volume = 1; v.src = takeAudio(t); v.currentTime = 0; }
     const sn = t.section;
-    $("#rv-next").hidden = !(oneSec() && sn && timed() && sn.n < sn.of);
+    $("#rv-next").hidden = true; // Keep moves on to the next section itself
     v.play().catch(() => {});
     $("#rv-title").textContent = `${t.narration ? "Narration" : "Take"} ${t.n}${sn ? ` · section ${sn.n} of ${sn.of}` : ""} · ${t.title}`;
     $("#rv-meta").textContent = `${clock(t.dur)}${t.flubs.length ? ` · ${t.flubs.length} flub${t.flubs.length > 1 ? "s" : ""} marked` : ""}`;
@@ -2628,6 +2628,8 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
     files.push({ k: "orig", name: t.enhanced ? "Original, as recorded" : t.narration || /^audio\//.test(t.blob.type) ? "Your voice" : "Your take", file: t.filename });
     return files;
   }
+  // A sectioned take that isn't the last section: keeping it moves on to the next section.
+  const keepGoesOn = t => !!(t?.section && narr && timed() && oneSec() && t.section.n < parts().length);
   function reviewWhere(t) {
     const files = takeFiles(t);
     $("#rv-files").innerHTML = files.map(f => `<div class="rv-file${f.k === "best" ? " best" : ""}"><span><b>${f.name}</b>${f.k === "best" ? "<i>Use this one</i>" : ""}<small>${esc(f.file)}</small></span><button data-rv-dl="${f.k}" title="Download this file" aria-label="Download ${esc(f.file)}">${DL_ICON}</button></div>`).join("");
@@ -2636,7 +2638,7 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
     st.innerHTML = t.inFolder ? `✓ ${files.length > 1 ? "Both saved" : "Saved"} in your “${esc(takesDir.name)}” folder${t.narration || t.guide ? ", with a notes file saying where it starts in the video" : ""}`
       : t.saved ? "Downloaded to your Downloads folder"
       : `● Only in this tab until you keep or download it${canPickFolder ? `<button data-act="takes-save">${takesDir ? "Save to your folder" : "Save takes automatically"}</button>` : ""}`;
-    $("#rv-keep").textContent = t.saved ? "★ Keep" : "★ Keep and download";
+    $("#rv-keep").textContent = keepGoesOn(t) ? "★ Keep, next section" : t.saved ? "★ Keep" : "★ Keep and download";
     $("#rv-short").hidden = !canShort(t);
     $("#rv-short").textContent = t.short === "failed" ? "🎬 Try short again" : shortLabel(t);
     const more = (t.narration ? `It's your voice only, starting at ${clock(t.narration.startMs)} in ${t.narration.video}. ` : "")
@@ -3473,7 +3475,14 @@ The reply includes a "url" — share it with me.`;
     "edit-done": finishInlineEdit,
     "edit-cancel": cancelInlineEdit,
     "takes-folder": pickFolder,
-    "rv-keep": () => { const t = reviewing; if (t) keepTake(t); closeReview(); if (t?.narration && !t.merged && !merging) toast("Kept. Want the video with your voice on it?", () => mergeTake(t), 9000, "Save video"); },
+    // Keep: in sections, move straight on to the next one (the video and script go there, ready for Record).
+    "rv-keep": () => {
+      const t = reviewing; if (!t) return;
+      keepTake(t); closeReview();
+      const next = keepGoesOn(t);
+      if (next) return goToPart(t.section.n);
+      if (t.narration && !t.merged && !merging) toast(t.section ? "That's the last section kept. Want the video with your voice on it?" : "Kept. Want the video with your voice on it?", () => mergeTake(t), 9000, "Save video");
+    },
     "rv-merge": () => { if (reviewing) mergeTake(reviewing); },
     "rv-bed": () => { const t = reviewing; if (!t) return; t.keepSound = !keepSoundFor(t); if (!t.narration?.voiced) { S.mergeSound = t.keepSound; save(); } mergeUi(t); },
     "takes-save": saveAllTakes,
@@ -3489,7 +3498,7 @@ The reply includes a "url" — share it with me.`;
       else if (!narr) restart();
       startRec();
     },
-    "rv-next": () => { const sn = reviewing?.section; if (reviewing) keepTake(reviewing); closeReview(); if (sn) goToPart(sn.n); },
+    "rv-next": () => actions["rv-keep"](),
     "cam-off": () => { if (voiceFmt() && !camStream) { stopMic(); document.body.classList.remove("cam-setup"); return; } stopCam(); if (narr && S.filmMe) { S.filmMe = false; save(); applyFilmMe(); applyNarrSound(); } },
     "cam-view": () => { const v = S.camView || "corner"; S.camView = CAM_VIEWS[(CAM_VIEWS.indexOf(v) + 1) % CAM_VIEWS.length]; save(); applyCamView(); },
     create: async () => {

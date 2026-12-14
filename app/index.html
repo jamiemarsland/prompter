@@ -167,7 +167,9 @@ body.has-script #home-btn, body.narrating #home-btn { display: inline-flex; }
 body.narrating { --guide: 16%; --guide-vh: calc((100vh - 68px - 38vh) * .16); }
 body.narrating #stage { top: calc(68px + 38vh); }
 /* Timed sections: the paragraph being narrated stays bright, and a thin underline shows where the picture expects you to be. */
-#narr-cam.on { background: var(--accent); color: #111; }
+#narr-face { height: 30px; padding: 0 8px; border-radius: 9px; border: 0; background: rgba(255,255,255,.08); color: inherit; font: 13px Inter, system-ui, sans-serif; }
+#narr-face.on { background: var(--accent); color: #111; font-weight: 600; }
+body.narrating #cam-setup #q-fmt, body.narrating #cam-setup [data-act=setup-video] { display: none; }
 #narr-sec { display: flex; gap: 6px; align-items: center; }
 #narr-sec b { font-weight: 600; font-variant-numeric: tabular-nums; padding: 0 4px; white-space: nowrap; }
 body.timed #text p[data-sec] { opacity: .45; transition: opacity .25s; }
@@ -439,7 +441,6 @@ body.pip-side #heard { bottom: 6px; max-width: calc(100% - 20px); }
 .item .p { font-size: 13px; color: var(--ui-mute); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .item .m { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--ui-mute); margin-top: 8px; }
 .tag { padding: 2px 7px; border-radius: 6px; background: rgba(255,255,255,.08); font-size: 11px; font-weight: 600; text-transform: capitalize; }
-.tag.grok { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
 .tag.new { background: #5ee6a8; color: #062; }
 .item .acts { position: absolute; top: 8px; right: 8px; display: flex; opacity: 0; transition: opacity .15s; }
 .item:hover .acts, .item:focus-within .acts { opacity: 1; }
@@ -658,7 +659,7 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: 11.5px; background: r
 </div>
 <div id="narr-wrap" hidden>
   <video id="narr-video" muted playsinline preload="auto"></video>
-  <div class="narr-bar"><input type="range" id="narr-seek" min="0" max="1000" value="0" step="1" aria-label="Position in the video" title="Drag to move through the video; the script follows"><span id="narr-name"></span><span id="narr-sec" hidden><button data-act="sec-prev" title="Previous section ([)" aria-label="Previous section">‹</button><b id="narr-sec-label"></b><button data-act="sec-next" title="Next section (])" aria-label="Next section">›</button><select id="narr-len" title="How much each take records"><option value="line">Record: line by line</option><option value="short">Record: short sections (~10s)</option><option value="long">Record: long sections (~30s)</option><option value="whole">Record: whole video</option></select></span><button data-act="narr-auto" id="narr-auto" title="Listen to the video's voiceover and time the script to it" hidden>✨ Auto-time</button><button data-act="narr-play" id="narr-play" title="Watch the video without recording (P)">▶ Play</button><button data-act="narr-back" id="narr-back" title="Play your latest take over the video (B)" hidden>▶ Hear take</button><span id="narr-time">0:00</span><button data-act="narr-cam" id="narr-cam" hidden title="Film yourself on camera while the video plays muted as a guide">📷 Film me: off</button><button data-act="narr-sound" id="narr-sound" title="Hear the video's own sound while you record (wear headphones)">Sound off</button><button data-act="narr-pick" title="Use a different video">Change</button><button data-act="narr-close" title="Remove the video">✕</button></div>
+  <div class="narr-bar"><input type="range" id="narr-seek" min="0" max="1000" value="0" step="1" aria-label="Position in the video" title="Drag to move through the video; the script follows"><span id="narr-name"></span><span id="narr-sec" hidden><button data-act="sec-prev" title="Previous section ([)" aria-label="Previous section">‹</button><b id="narr-sec-label"></b><button data-act="sec-next" title="Next section (])" aria-label="Next section">›</button><select id="narr-len" title="How much each take records"><option value="line">Record: line by line</option><option value="short">Record: short sections (~10s)</option><option value="long">Record: long sections (~30s)</option><option value="whole">Record: whole video</option></select></span><button data-act="narr-auto" id="narr-auto" title="Listen to the video's voiceover and time the script to it" hidden>✨ Auto-time</button><button data-act="narr-play" id="narr-play" title="Watch the video without recording (P)">▶ Play</button><button data-act="narr-back" id="narr-back" title="Play your latest take over the video (B)" hidden>▶ Hear take</button><span id="narr-time">0:00</span><select id="narr-face" title="Record just your voice, or your face and voice together with the video"><option value="off">🎙 Voice only</option><option value="corner">📷 Voice + face, in a corner</option><option value="stacked">📷 Voice + face, 9:16 with face below</option></select><button data-act="narr-sound" id="narr-sound" title="Hear the video's own sound while you record (wear headphones)">Sound off</button><button data-act="narr-pick" title="Use a different video">Change</button><button data-act="narr-close" title="Remove the video">✕</button></div>
 </div>
 <input type="file" id="narr-file" accept="video/*" hidden>
 <input type="file" id="lut-file" accept=".cube" hidden>
@@ -1485,7 +1486,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     requestAnimationFrame(() => { measure(); if (timed()) goToSection(0); else placeAt(S.mode === "voice" ? cursor : wordAtGuide()); });
     if (!words.length) return; // the start screen says what to do next
     toast(timed() ? `This script is timed to the video. Record counts you in and runs to the end. [ and ] pick where to start.`
-      : S.filmMe ? "Press Record to film yourself. The video plays muted as a guide and isn't recorded." : "Press Record to narrate. The video plays muted and only your voice is recorded.", null, 6000);
+      : S.filmMe ? "Press Record to record your face and voice over the video." : "Press Record to narrate. The video plays muted and only your voice is recorded.", null, 6000);
   }
   // ---------- Timed sections ----------
   const NARR_PRE = 3; // seconds of count-in shown against the picture before a cue
@@ -1598,23 +1599,27 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
     $("#narr-sound").textContent = S.narrSound ? "Sound on" : "Sound off";
   }  // "Film me": with a video loaded, Record films you on camera while the video plays muted as a guide.
   // Only the camera and mic go into the take; the guide video never does.
-  // Film me (filming yourself against the video) was taken out as too fiddly: shorts are filmed straight to camera
-  // and the edit lines the graphics up with your words. Its button is hidden and the setting is always off.
-  S.filmMe = false;
+  // Voice + face: the take is the video itself with your face laid over it (a corner bubble, or below it for a 9:16 Short)
+  // and your voice, put together live while you record, so it comes out finished. S.filmMe is on, S.faceLayout picks the layout.
+  if (!S.faceV2) { S.filmMe = false; S.faceV2 = 1; } // the old Film me was switched off; start this one off too
   function camTake() { return !!narr && !!S.filmMe; }
+  const faceLayout = () => (S.faceLayout === "stacked" ? "stacked" : "corner");
   function applyFilmMe() {
-    const b = $("#narr-cam"); b.classList.toggle("on", !!S.filmMe); b.textContent = S.filmMe ? "📷 Film me: on" : "📷 Film me: off";
-    const title = camTake() ? "Film yourself with the video as a guide (R)" : narr ? "Record your voiceover (R)" : "Record yourself on camera (R)";
+    const b = $("#narr-face"); b.value = S.filmMe ? faceLayout() : "off"; b.classList.toggle("on", !!S.filmMe);
+    const title = camTake() ? "Record your voice and face over the video (R)" : narr ? "Record your voiceover (R)" : "Record yourself on camera (R)";
     if (!recorder && !recCountdown) $("#record").title = title;
     recBigUi();
   }
-  async function toggleFilmMe() {
-    if (recorder || recCountdown) return toast("Stop recording first.", null, 3000);
-    S.filmMe = !S.filmMe; save();
-    if (S.filmMe) { if (!(await startCam())) { S.filmMe = false; save(); } else { setCamSetup(true); toast("Record now films you. The video plays muted as a guide and isn't recorded.", null, 5000); } }
-    else if (narr) { setCamSetup(false); stopCam(); stopMic(); }
+  $("#narr-face").addEventListener("change", async e => {
+    if (recorder || recCountdown) { applyFilmMe(); return toast("Stop recording first.", null, 3000); }
+    const v = e.target.value, was = !!S.filmMe;
+    S.filmMe = v !== "off"; if (S.filmMe) S.faceLayout = v; save();
+    if (S.filmMe && !was) {
+      if (!(await startCam())) { S.filmMe = false; save(); }
+      else { setCamSetup(true); toast(v === "stacked" ? "Record now makes a 9:16 video: the video on top, you below, with your voice." : "Record now makes the video with your face in the corner and your voice on it.", null, 6000); }
+    } else if (!S.filmMe && was && narr) { setCamSetup(false); stopCam(); stopMic(); }
     applyFilmMe(); applyNarrSound();
-  }
+  });
 
   const popCount = n => { const cd = $("#countdown"); cd.textContent = n; cd.classList.remove("show"); void cd.offsetWidth; cd.classList.add("show"); };
   // Runs every frame: counts you in against the picture, starts the script on the cue, stops at the section's end, and moves the pace mark.
@@ -2010,7 +2015,59 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
   // What actually gets recorded. Straight from the camera unless it needs a vertical crop or a look,
   // in which case each frame is painted onto a canvas first (Shorts come out at 1080×1920).
   let camOut = null;
+  // Voice + face: the video and your camera painted together onto one canvas, 30 times a second, while you record.
+  function faceStream() {
+    const nv = narrVideo, cv = $("#cam"), stacked = faceLayout() === "stacked", look = lookCss();
+    const vw = nv.videoWidth || 1920, vh = nv.videoHeight || 1080;
+    let ow = 1080, oh = 1920;
+    if (!stacked) { const big = Math.max(vw, vh), k = Math.min(1920 / big, Math.max(1, 1280 / big)); // 1280 to 1920 across ow = Math.round(vw * k / 2) * 2; oh = Math.round(vh * k / 2) * 2; }
+    const c = document.createElement("canvas"); c.width = ow; c.height = oh;
+    const ctx = c.getContext("2d");
+    // The camera through your LUT, when that's the look, on its own small canvas first.
+    const lc = look === "lut" ? document.createElement("canvas") : null, lut = lc && lutPainter(lc);
+    const fit = (w, h, bw, bh, cover) => { const k = cover ? Math.max(bw / w, bh / h) : Math.min(bw / w, bh / h); return [w * k, h * k]; };
+    // The part of the camera picture to show in a box of aspect a, a little above centre so heads aren't cut.
+    const camCrop = a => { const sw = cv.videoWidth, sh = cv.videoHeight; let cw = sw, ch = sh; if (sw / sh > a) cw = sh * a; else ch = sw / a; return [(sw - cw) / 2, Math.max(0, (sh - ch) * 0.4), cw, ch]; };
+    const camSrc = (sx, sy, sw, sh) => {
+      if (!lut) return [cv, sx, sy, sw, sh];
+      const w = Math.min(960, Math.round(sw)), h = Math.round(w * sh / sw);
+      if (lc.width !== w || lc.height !== h) { lc.width = w; lc.height = h; }
+      lut.draw(cv, sx, sy, sw, sh, cv.videoWidth, cv.videoHeight);
+      return [lc, 0, 0, w, h];
+    };
+    const drawCam = (dx, dy, dw, dh) => {
+      if (cv.readyState < 2 || !cv.videoWidth) return;
+      const [src, sx, sy, sw, sh] = camSrc(...camCrop(dw / dh));
+      ctx.filter = look === "none" || look === "lut" ? "none" : look;
+      ctx.drawImage(src, sx, sy, sw, sh, dx, dy, dw, dh);
+      ctx.filter = "none";
+    };
+    let alive = true;
+    const draw = () => {
+      if (!alive) return;
+      ctx.fillStyle = "#000"; ctx.fillRect(0, 0, ow, oh);
+      if (stacked) {
+        // The video across the top (at most 60% of the height), you filling the rest.
+        const [w, h] = fit(vw, vh, ow, oh * 0.6, false);
+        if (nv.readyState >= 2) ctx.drawImage(nv, (ow - w) / 2, 0, w, h);
+        drawCam(0, h, ow, oh - h);
+      } else {
+        if (nv.readyState >= 2) ctx.drawImage(nv, 0, 0, ow, oh);
+        const d = Math.round(Math.min(ow, oh) * 0.3), m = Math.round(Math.min(ow, oh) * 0.04), x = ow - d - m, y = oh - d - m;
+        ctx.save(); ctx.beginPath(); ctx.arc(x + d / 2, y + d / 2, d / 2, 0, Math.PI * 2); ctx.clip(); drawCam(x, y, d, d); ctx.restore();
+        ctx.lineWidth = Math.max(3, d * 0.025); ctx.strokeStyle = "rgba(255,255,255,.9)";
+        ctx.beginPath(); ctx.arc(x + d / 2, y + d / 2, d / 2, 0, Math.PI * 2); ctx.stroke();
+      }
+      setTimeout(draw, 1000 / 30);
+    };
+    draw();
+    const vt = c.captureStream(30).getVideoTracks();
+    const me = { stop: () => { alive = false; vt.forEach(t => t.stop()); if (camOut === me) camOut = null; } };
+    camOut = me;
+    return new MediaStream([...vt, ...camStream.getAudioTracks()]);
+  }
   function recStream() {
+    if (camTake()) return faceStream();
     const look = lookCss();
     if (!shortFmt() && look === "none") return camStream;
     const v = $("#cam"), st = camStream.getVideoTracks()[0]?.getSettings() || {};
@@ -2186,7 +2243,7 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
       if (cam) {
         // Only the camera and its mic: the guide video is never part of a camera take.
         const mimeType = recMime(), src = recStream();
-        recShort = shortFmt();
+        recShort = camTake() ? faceLayout() === "stacked" : shortFmt();
         try { recorder = new MediaRecorder(src, { mimeType, videoBitsPerSecond: 8_000_000 }); }
         catch { recorder = new MediaRecorder(src); }
       }
@@ -2300,7 +2357,7 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
       filename: `${title.replace(/[\\/:*?"<>|]+/g, "").slice(0, 60)} - ${audioOnly ? (narr ? "narration" : "voice") : recShort ? "short" : "take"} ${n}${secOf ? ` - section ${p2(secOf.n)}` : ""} - ${stamp(new Date(recStart))}.${ext}`,
       flubs, words: timeline, scriptId: current && !current.local ? current.id : null, saved: false, kept: false, remoteId: null, inFolder: false,
       section: secOf, voiceDelay: audioOnly ? 0 : S.voiceDelay || 0,
-      guide: !audioOnly && narr ? { video: narr.name, link: narr.remote ? narr.url : null, startMs: narrStartMs, section: secOf } : null,
+      guide: !audioOnly && narr ? { video: narr.name, link: narr.remote ? narr.url : null, startMs: narrStartMs, section: secOf, layout: recShort ? "stacked" : "corner" } : null,
       narration: audioOnly && narr ? { video: narr.name, videoUrl: narr.play || narr.url, videoFile: narr.file || null, link: narr.remote ? narr.url : null, startMs: narrStartMs, section: secOf, voiced: !!(narr.voiced || current?.source === "auto-time") } : null,
     };
     if (t.narration) stopMic();
@@ -2413,7 +2470,9 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
         guide_video: g.video, guide_start_ms: g.startMs, duration_ms: t.dur,
         ...(g.link ? { guide_video_url: g.link } : {}),
         ...(sc ? { section: sc.n, sections: sc.of, section_cue_ms: sc.cueMs } : {}),
-        note: "Camera take (picture and voice) filmed while the guide video played muted. Its first frame lines up with guide_start_ms in the guide video. Flub and word times are from the start of this take.",
+        layout: g.layout,
+        note: g.layout === "stacked" ? "Finished 9:16 video: the guide video on top and the speaker's camera below, with their voice. Its first frame is guide_start_ms into the guide video. Flub and word times are from the start of this take."
+          : "Finished video: the guide video with the speaker's face in a corner bubble, and their voice. Its first frame is guide_start_ms into the guide video. Flub and word times are from the start of this take.",
         flubs: t.flubs, words: t.words }, null, 2));
       return w.close();
     }
@@ -2432,7 +2491,7 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
       const r = await fetch("/api/takes", { method: "POST", headers: { authorization: "Bearer " + key, "content-type": "application/json" }, body: JSON.stringify({
         script_id: t.scriptId, title: t.title, n: t.n, filename: t.filename, folder: t.inFolder ? takesDir.name : null,
         duration_ms: t.dur, size: t.blob.size, kept: t.kept, ...(t.voiceDelay ? { voice_delay_ms: t.voiceDelay, fixed_file: t.enhanced?.filename } : {}), flubs: t.flubs, words: t.words,
-        guide: t.guide ? { video: t.guide.video, video_url: t.guide.link || undefined, start_ms: t.guide.startMs, section: t.guide.section?.n, sections: t.guide.section?.of, section_cue_ms: t.guide.section?.cueMs } : undefined,
+        guide: t.guide ? { video: t.guide.video, video_url: t.guide.link || undefined, start_ms: t.guide.startMs, layout: t.guide.layout, section: t.guide.section?.n, sections: t.guide.section?.of, section_cue_ms: t.guide.section?.cueMs } : undefined,
         narration: t.narration && { video: t.narration.video, enhanced: t.enhanced?.filename, video_url: t.narration.link || undefined, start_ms: t.narration.startMs, section: t.narration.section?.n, sections: t.narration.section?.of, section_cue_ms: t.narration.section?.cueMs },
       }) });
       if (r.ok) t.remoteId = (await r.json()).id;
@@ -2580,7 +2639,7 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
     $("#rv-short").hidden = !canShort(t);
     $("#rv-short").textContent = t.short === "failed" ? "🎬 Try short again" : shortLabel(t);
     const more = (t.narration ? `It's your voice only, starting at ${clock(t.narration.startMs)} in ${t.narration.video}. ` : "")
-      + (t.guide ? `It's you on camera, filmed from ${clock(t.guide.startMs)} in ${t.guide.video} (the guide video isn't in it). ` : "")
+      + (t.guide ? `It's ${t.guide.video} from ${clock(t.guide.startMs)}, with ${t.guide.layout === "stacked" ? "you below it" : "your face in the corner"} and your voice. ` : "")
       + (key ? "Your AI can find it with the get_take tool." : "");
     $("#rv-where").textContent = more; $("#rv-where").hidden = !more;
   }
@@ -2799,9 +2858,9 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
   async function announce(s) {
     if (S.autoload && !playing && !countdownTimer && !editorOpen) {
       await open(s.id);
-      toast(`New script from ${s.source}: <b>${esc(s.title)}</b>`, null, 4000);
+      toast(`New script: <b>${esc(s.title)}</b>`, null, 4000);
     } else {
-      toast(`New script from ${s.source}: <b>${esc(s.title)}</b>`, inlineEdit ? null : () => open(s.id), 12000);
+      toast(`New script: <b>${esc(s.title)}</b>`, inlineEdit ? null : () => open(s.id), 12000);
     }
   }
 
@@ -2846,7 +2905,7 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
       return `<div class="item${current?.id === s.id ? " current" : ""}${loadingId === s.id ? " loading" : ""}" role="button" tabindex="0" data-id="${esc(s.id)}">
         <div class="t">${esc(s.title)}</div>
         <div class="p">${esc((s.preview || "").replace(/\s+/g, " "))}</div>
-        <div class="m"><span class="tag ${s.local ? "" : "grok"}">${esc(s.local ? "this device" : s.source)}</span>${isNew ? '<span class="tag new">new</span>' : ""}<span>${ago(s.created_at)}</span><span>· ~${mins} min</span></div>
+        <div class="m">${s.local ? '<span class="tag">this device</span>' : ""}${isNew ? '<span class="tag new">new</span>' : ""}<span>${ago(s.created_at)}</span><span>· ~${mins} min</span></div>
         <div class="acts"><span data-edit title="Edit">${ICON_EDIT}</span><span data-del title="Delete">${ICON_DEL}</span></div>
       </div>`;
     }).join("");
@@ -3388,7 +3447,6 @@ The reply includes a "url" — share it with me.`;
     "narr-file": () => { $("#narr-menu").hidden = true; $("#narr-file").click(); },
     "narr-link": () => pasteVideoLink(),
     "narr-close": closeNarration,
-    "narr-cam": toggleFilmMe,
     "sec-prev": () => goToPart(partAt(narrSec) - (S.secLen !== "whole" && narrSec !== parts()[partAt(narrSec)][0] ? 0 : 1)),
     "sec-next": () => goToPart(partAt(narrSec) + 1),
     "narr-play": () => togglePreview(),

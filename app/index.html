@@ -2020,7 +2020,8 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
     const nv = narrVideo, cv = $("#cam"), stacked = faceLayout() === "stacked", look = lookCss();
     const vw = nv.videoWidth || 1920, vh = nv.videoHeight || 1080;
     let ow = 1080, oh = 1920;
-    if (!stacked) { const big = Math.max(vw, vh), k = Math.min(1920 / big, Math.max(1, 1280 / big)); // 1280 to 1920 across ow = Math.round(vw * k / 2) * 2; oh = Math.round(vh * k / 2) * 2; }
+    // The corner layout keeps the video's shape, between 1280 and 1920 across.
+    if (!stacked) { const big = Math.max(vw, vh), k = Math.min(1920 / big, Math.max(1, 1280 / big)); ow = Math.round(vw * k / 2) * 2; oh = Math.round(vh * k / 2) * 2; }
     const c = document.createElement("canvas"); c.width = ow; c.height = oh;
     const ctx = c.getContext("2d");
     // The camera through your LUT, when that's the look, on its own small canvas first.

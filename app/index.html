@@ -660,7 +660,7 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: 11.5px; background: r
     <button data-act="cam-off" title="Turn camera off" aria-label="Turn camera off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
 </div>
-<div id="sync-ov" class="glass" role="status" hidden><span class="big" id="sync-big"></span><span><b id="sync-msg"></b><small id="sync-sub"></small></span><button class="btn" data-act="sync-cancel" id="sync-cancel">Cancel</button></div>
+<div id="sync-ov" class="glass" role="status" hidden><span class="big" id="sync-big"></span><span><b id="sync-msg"></b><small id="sync-sub"></small></span><button class="btn" data-act="sync-save" id="sync-save" hidden title="Save the clap recording so Claude can see what went wrong">Save recording</button><button class="btn" data-act="sync-again" id="sync-again" hidden>Try again</button><button class="btn" data-act="sync-cancel" id="sync-cancel">Cancel</button></div>
 <div id="cam-setup" class="glass" aria-label="Camera setup">
   <div class="cseg" id="q-fmt" role="group" aria-label="Format"><button data-camfmt="wide" title="Landscape, for YouTube">16:9</button><button data-camfmt="short" title="Vertical, for YouTube Shorts, Reels and TikTok">9:16 Shorts</button><button data-camfmt="voice" title="Just your voice, no camera">🎙 Voice only</button></div>
   <button class="btn" data-act="setup-video" title="Load a video and record your voice over it, with the script on screen">Over a video…</button>
@@ -2242,11 +2242,18 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
   // Sync check: record a few seconds of claps through the same path as a real take, then find each clap
   // in the sound (a sharp spike) and in the picture (the frame where the hands stop), and set Voice delay to the gap.
   let syncRun = null;
-  const syncUi = (big, msg, sub, btn = "Cancel") => { $("#sync-ov").hidden = false; $("#sync-big").textContent = big; $("#sync-msg").textContent = msg; $("#sync-sub").textContent = sub; $("#sync-cancel").textContent = btn; };
+  let lastSyncBlob = null;
+  const syncUi = (big, msg, sub, btn = "Cancel", failed = false) => {
+    $("#sync-ov").hidden = false; $("#sync-big").textContent = big; $("#sync-msg").textContent = msg; $("#sync-sub").textContent = sub; $("#sync-cancel").textContent = btn;
+    $("#sync-again").hidden = !failed; $("#sync-save").hidden = !(failed && lastSyncBlob);
+  };
   function endSync() { syncRun?.stop?.(); syncRun = null; $("#sync-ov").hidden = true; }
   async function syncCheck() {
-    if (syncRun || recorder || !camStream) return;
-    if (!camStream.getAudioTracks().length) return toast("Prompter can't hear a mic, so there's nothing to line up.", null, 5000);
+    if (syncRun) return;
+    if (recorder || recCountdown) return toast("Stop recording first.", null, 3000);
+    closeDrawers?.();
+    if (!camStream) { if (!(await startCam())) return; applyCamView(); await new Promise(r => setTimeout(r, 800)); }
+    if (!camStream.getAudioTracks().length) return toast("Prompter can't hear a mic, so there's nothing to line up. Check the mic in Settings › Recording.", null, 6000);
     const run = syncRun = { cancelled: false };
     const wait = ms => new Promise(r => setTimeout(r, ms));
     for (const n of [3, 2, 1]) { if (run.cancelled) return; syncUi(n, "Get ready to clap", "Hands in front of your chest, in view of the camera."); await wait(800); }
@@ -2256,19 +2263,20 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
     const done = new Promise(r => (rec.onstop = r));
     run.stop = () => { run.cancelled = true; if (rec.state !== "inactive") rec.stop(); out?.stop(); };
     rec.start(250);
-    for (let i = 7; i > 0; i--) { if (run.cancelled) return; syncUi("👏", "Clap three times, slowly", `Hold your hands together for a moment after each clap. ${i}s`); await wait(1000); }
+    for (let i = 7; i > 0; i--) { if (run.cancelled) return; syncUi("👏", "Clap three times, slowly", `Hands in front of your chest, in view of the camera, a second apart. ${i}s`); await wait(1000); }
     if (run.cancelled) return;
     rec.stop(); out?.stop(); await done;
     syncUi("…", "Measuring", "Finding your claps in the sound and the picture.");
     try {
-      const r = await measureClaps(new Blob(chunks, { type: (chunks[0]?.type || recMime() || "video/webm").split(";")[0] }));
+      lastSyncBlob = new Blob(chunks, { type: (chunks[0]?.type || recMime() || "video/webm").split(";")[0] });
+      const r = await measureClaps(lastSyncBlob);
       if (run.cancelled) return;
-      if (!r.ok) { syncUi("?", "Couldn't line up the claps", r.why, "Close"); syncRun = { stop() {} }; return; }
+      if (!r.ok) { syncUi("?", "Couldn't line up the claps", `${r.why} (Heard ${r.heard ?? 0} clap${r.heard === 1 ? "" : "s"}, saw ${r.seen ?? 0}.)`, "Close", true); syncRun = { stop() {} }; return; }
       const was = S.voiceDelay || 0, ms = Math.abs(r.ms) < 20 ? 0 : Math.round(r.ms / 10) * 10;
       S.voiceDelay = ms; save(); showDelay(); endSync();
       toast(`Voice delay set to <b>${ms} ms</b>${was !== ms ? ` (was ${was})` : ""}. ${ms > 0 ? `Your voice reached Prompter ${ms} ms after the picture` : ms < 0 ? `Your voice reached Prompter ${-ms} ms before the picture` : "Your voice and picture already line up"}, measured from ${r.n} claps.`,
         () => { S.voiceDelay = was; save(); showDelay(); }, 12000, "Undo");
-    } catch (e) { if (!run.cancelled) { syncUi("!", "The check didn't work", e.message || "Try again.", "Close"); syncRun = { stop() {} }; } }
+    } catch (e) { if (!run.cancelled) { syncUi("!", "The check didn't work", e.message || "Try again.", "Close", true); syncRun = { stop() {} }; } }
   }
   async function measureClaps(blob) {
     const { Input, ALL_FORMATS, BlobSource, AudioBufferSink, CanvasSink } = await import("./vendor/mediabunny.js");
@@ -2291,7 +2299,7 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
         let j = i; while (j > 0 && env[j - 1] > thr * 0.25 && i - j < 10) j--; // back to where the spike starts
         onsets.push(j * BIN);
       }
-      if (onsets.length < 2) return { ok: false, why: "Prompter didn't hear clear claps. Clap louder, closer to the mic." };
+      if (onsets.length < 2) return { ok: false, heard: onsets.length, seen: 0, why: "Prompter didn't hear clear claps. Clap louder, nearer the mic." };
       // Picture: how much each small frame differs from the one before.
       const frames = []; let prev = null;
       for await (const { canvas, timestamp } of new CanvasSink(vt, { width: 64, height: 36, fit: "fill" }).canvases()) {
@@ -2300,21 +2308,28 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
         let m = 0; if (prev) for (let i = 0; i < g.length; i++) m += Math.abs(g[i] - prev[i]);
         frames.push([timestamp, m]); prev = g;
       }
-      // Each clap: the frame where fast movement suddenly stops (hands meet and hold), near its sound.
-      const gaps = [];
+      // Each clap, near its sound: the moment the hands meet. Either fast movement suddenly stops (hands held together),
+      // or there's a still frame between the hands closing and bouncing apart.
+      const gaps = [], M = frames.map(f => f[1]), loud = M.slice().sort((x, y) => x - y)[Math.floor(M.length * 0.9)] || 1;
       for (const a of onsets) {
-        let best = null;
-        for (let k = 1; k < frames.length - 2; k++) {
-          const [t, m] = frames[k]; if (t < a - 1 || t > a + 0.5) continue;
-          const score = m - Math.max(frames[k + 1][1], frames[k + 2][1]);
-          if (!best || score > best.score) best = { t, score, m };
+        const cands = [];
+        for (let k = 2; k < frames.length - 2; k++) {
+          const t = frames[k][0]; if (t < a - 0.9 || t > a + 0.5) continue;
+          const before = Math.max(M[k - 1], M[k]), after = Math.max(M[k + 1], M[k + 2]);
+          const stop = M[k] - after;                                              // closing, then still: met at frame k
+          const dip = Math.min(M[k - 1], after) - M[k];                           // closing, still, apart: met at frame k - 1
+          const cand = stop >= dip ? { t, score: stop, size: before } : { t: frames[k - 1][0], score: dip, size: Math.min(M[k - 1], after) };
+          if (cand.size < Math.max(loud * 0.4, 64 * 36 * 2)) continue;           // too small to be hands (camera noise is well under this)
+          if (cand.score > cand.size * 0.4) cands.push(cand);
         }
-        if (best && best.score > best.m * 0.5) gaps.push(a - best.t);
+        // Hands meet, then come apart: when both look like a stop, the meeting is the earlier one.
+        const top = Math.max(0, ...cands.map(c => c.score)), best = cands.filter(c => c.score >= top * 0.5).sort((x, y) => x.t - y.t)[0];
+        if (best) gaps.push(a - best.t);
       }
-      if (gaps.length < 2) return { ok: false, why: "Prompter couldn't see your hands meet. Clap in front of your chest and hold them together for a moment." };
+      if (gaps.length < 2) return { ok: false, heard: onsets.length, seen: gaps.length, why: "Prompter couldn't see your hands meet. Clap in front of your chest, where the camera can see." };
       gaps.sort((x, y) => x - y);
       const mid = gaps[gaps.length >> 1], close = gaps.filter(g => Math.abs(g - mid) < 0.07);
-      if (close.length < 2) return { ok: false, why: "The claps didn't agree with each other. Try again, slowly, with a pause between claps." };
+      if (close.length < 2) return { ok: false, heard: onsets.length, seen: gaps.length, why: "The claps didn't agree with each other. Try again, slowly, a second apart." };
       return { ok: true, ms: Math.round(close.reduce((x, y) => x + y, 0) / close.length * 1000), n: close.length };
     } finally { input.dispose?.(); }
   }
@@ -3638,6 +3653,8 @@ The reply includes a "url" — share it with me.`;
     "takes-save": saveAllTakes,
     "sync-check": syncCheck,
     "sync-cancel": endSync,
+    "sync-again": () => { endSync(); syncCheck(); },
+    "sync-save": () => { if (!lastSyncBlob) return; const a = document.createElement("a"), url = URL.createObjectURL(lastSyncBlob); a.href = url; a.download = `Prompter clap check ${stamp(new Date())}.${/mp4/.test(lastSyncBlob.type) ? "mp4" : "webm"}`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); },
     "rec-settings": () => openRecSettings(),
     "rv-short": () => { if (reviewing) makeShort(reviewing); },
     "rv-discard": () => { if (reviewing && confirm("Discard this take?" + (reviewing.inFolder ? " The file is removed from your folder too." : ""))) { discardTake(reviewing); closeReview(); } },

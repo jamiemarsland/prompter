@@ -3481,7 +3481,14 @@ The reply includes a "url" — share it with me.`;
     "sync-cancel": endSync,
     "rv-short": () => { if (reviewing) makeShort(reviewing); },
     "rv-discard": () => { if (reviewing && confirm("Discard this take?" + (reviewing.inFolder ? " The file is removed from your folder too." : ""))) { discardTake(reviewing); closeReview(); } },
-    "rv-retake": () => { const sn = reviewing?.narration?.section; closeReview(); if (sn && timed()) { narrSec = sn.n - 1; syncSections(); } else restart(); startRec(); },
+    // Retake records the same section again. A take's section number counts sections of the chosen length (a long section
+    // spans several lines), so go to the first line of that section, never to line n.
+    "rv-retake": () => {
+      const sn = reviewing?.section; closeReview();
+      if (sn && timed()) { const ps = parts(); narrSec = ps[Math.max(0, Math.min(ps.length - 1, sn.n - 1))][0]; syncSections(); }
+      else if (!narr) restart();
+      startRec();
+    },
     "rv-next": () => { const sn = reviewing?.section; if (reviewing) keepTake(reviewing); closeReview(); if (sn) goToPart(sn.n); },
     "cam-off": () => { if (voiceFmt() && !camStream) { stopMic(); document.body.classList.remove("cam-setup"); return; } stopCam(); if (narr && S.filmMe) { S.filmMe = false; save(); applyFilmMe(); applyNarrSound(); } },
     "cam-view": () => { const v = S.camView || "corner"; S.camView = CAM_VIEWS[(CAM_VIEWS.indexOf(v) + 1) % CAM_VIEWS.length]; save(); applyCamView(); },

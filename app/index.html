@@ -155,12 +155,16 @@ body.has-script #home-btn, body.narrating #home-btn { display: inline-flex; }
 #narr-wrap[hidden] { display: none; }
 #narr-wrap video { flex: 1; min-height: 0; width: 100%; object-fit: contain; display: block; }
 /* The controls get their own strip under the picture, so they never sit on top of it. */
-#narr-wrap .narr-bar { flex: none; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 7px 10px;
+#narr-wrap .narr-bar { flex: none; display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; padding: 7px 10px;
   background: #161616; border-top: 1px solid rgba(255,255,255,.08); color: #fff; font: 12px/1.3 Inter, system-ui, sans-serif; }
-#narr-seek { flex: 0 0 100%; margin: 0 0 2px; height: 14px; accent-color: var(--accent); cursor: pointer; }
+#narr-seek { flex: 1 1 auto; min-width: 60px; margin: 0; height: 14px; accent-color: var(--accent); cursor: pointer; }
 #narr-seek:disabled { opacity: .4; cursor: default; }
-#narr-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .85; }
-#narr-time { font-variant-numeric: tabular-nums; }
+#narr-name { max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#narr-sec b { max-width: 230px; overflow: hidden; text-overflow: ellipsis; }
+/* With a video loaded, your camera preview sits beside it rather than over the script. */
+@media (min-width: 1240px) { body.narrating #cam-wrap { top: 60px; bottom: auto; left: calc(50% + min(440px, 46vw) + 14px); right: auto; width: min(220px, calc(50vw - 470px)); transform: none; } }
+#narr-time { font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; }
+#narr-wrap .narr-bar button, #narr-sec { white-space: nowrap; flex: none; }
 #narr-wrap .narr-bar select { height: 26px; padding: 0 6px; border: 0; border-radius: 8px; background: rgba(255,255,255,.16); color: #fff; font: inherit; cursor: pointer; }
 #narr-wrap .narr-bar select option { color: #111; }
 #narr-wrap .narr-bar button { height: 26px; padding: 0 9px; border: 0; border-radius: 8px; background: rgba(255,255,255,.16); color: #fff; font: inherit; cursor: pointer; }
@@ -210,7 +214,7 @@ body.narrating.cam-setup.cam-short #cam-wrap { width: min(170px, 26vw); }
 body.narrating.cam-setup #stage { opacity: 1; }
 #cam-setup { display: none; position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 46; flex-wrap: wrap; justify-content: center; align-items: center;
   gap: 8px; padding: 8px; border-radius: 16px; width: max-content; max-width: calc(100vw - 24px); }
-body.cam-setup #cam-setup { display: flex; }
+#cam-setup, body.cam-setup #cam-setup { display: none !important; } /* replaced by the Record menu and Settings › Recording */
 #cam-setup select { height: 36px; padding: 0 10px; width: auto; max-width: 180px; }
 #cam-setup .cseg { display: flex; padding: 3px; border-radius: 11px; background: rgba(127,127,127,.18); }
 #cam-setup .cseg button { height: 30px; padding: 0 11px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: 600 13px Inter, system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
@@ -235,12 +239,27 @@ body.voice-fmt #cam-setup .q-cam-only { display: none; }
 @keyframes blink { 50% { opacity: .25; } }
 #record.on { background: #ff4d4d; color: #fff; }
 /* With a video loaded, recording the voiceover is the main thing to do: Record takes the big button, Listen steps back. */
-#rec-big { display: none; gap: 9px; background: #ff4d4d; color: #fff; white-space: nowrap; }
+#rec-group { display: inline-flex; gap: 1px; }
+#rec-big { display: inline-flex; gap: 9px; background: #ff4d4d; color: #fff; white-space: nowrap; border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
+#rec-more { background: #ff4d4d; color: #fff; padding: 0; width: 34px; min-width: 34px; flex: none; justify-content: center; border-top-left-radius: 4px; border-bottom-left-radius: 4px; font-size: 12px; }
+#rec-more:hover { filter: brightness(1.08); }
+.pop-menu { position: fixed; z-index: 96; min-width: 230px; padding: 6px; border-radius: 14px; display: flex; flex-direction: column; background: var(--ui-solid); }
+.pop-menu[hidden] { display: none; }
+.pop-menu > b { font-size: 13px; padding: 6px 10px 4px; }
+.pop-menu > small { font-size: 11.5px; color: var(--ui-mute); padding: 8px 10px 2px; }
+.pop-menu > button { display: flex; align-items: center; justify-content: space-between; gap: 18px; height: 34px; padding: 0 10px; border: 0; border-radius: 9px; background: transparent; color: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.pop-menu > button:hover, .pop-menu > button:focus-visible { background: rgba(127,127,127,.16); outline: none; }
+.pop-menu > button.on { background: color-mix(in srgb, var(--accent) 18%, transparent); font-weight: 600; }
+.pop-menu > button small { color: var(--ui-mute); font-size: 12px; font-weight: 400; }
+.pop-menu hr { border: 0; border-top: 1px solid rgba(127,127,127,.25); margin: 5px 4px; }
+.pop-menu label { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 10px; font-size: 13.5px; }
+.pop-menu select { height: 30px; border-radius: 8px; }
 #rec-big:hover { background: #ff4d4d; filter: brightness(1.08); }
 #rec-big .rec-dot { width: 11px; height: 11px; border-radius: 50%; background: #fff; flex: none; }
 #rec-big.on .rec-dot { border-radius: 2px; }
-body.narrating #rec-big { display: inline-flex; }
-body.narrating #record { display: none; }
+#record { display: none !important; }
+/* With a video loaded, the video's own Play and the Record button do the work: no speed, no second Start. */
+body.narrating #speed, body.narrating #play, body.narrating #dock .sep { display: none; }
 body.narrating #play { background: rgba(255,255,255,.08); color: var(--ui-ink); min-width: 50px; padding: 0 14px; }
 body.narrating #play #play-label { display: none; }
 #record.on svg circle { fill: #fff; }
@@ -562,9 +581,6 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: 11.5px; background: r
 </div>
 
 <nav id="dock" class="glass">
-  <button class="btn round" data-act="restart" title="Back to start (Home)" aria-label="Back to start">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14M19 6 10 12l9 6z"/></svg>
-  </button>
   <div class="seg" role="radiogroup" aria-label="Scroll mode">
     <button data-mode="voice" title="Follows your voice">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><span class="hide-sm">Voice</span>
@@ -578,9 +594,10 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: 11.5px; background: r
     <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
     <span id="play-label" class="hide-sm">Start</span>
   </button>
-  <button class="btn primary" id="rec-big" data-act="record" title="Record your voiceover (R)">
-    <span class="rec-dot"></span><span id="rec-big-label">Record voiceover</span>
-  </button>
+  <div id="rec-group">
+    <button class="btn primary" id="rec-big" data-act="record" title="Record (R)"><span class="rec-dot"></span><span id="rec-big-label">Record video</span></button>
+    <button class="btn primary" id="rec-more" data-act="rec-menu" title="What to record" aria-label="What to record" aria-haspopup="menu">▾</button>
+  </div>
   <div id="speed">
     <button class="btn round" data-act="slower" title="Slower (↓)" aria-label="Slower">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 12h12"/></svg>
@@ -591,25 +608,23 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: 11.5px; background: r
     </button>
   </div>
   <div class="sep hide-sm"></div>
-  <button class="btn round hide-sm" data-act="mirror" title="Mirror for glass (M)" aria-label="Mirror">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M9 7 4 17h5zM15 7l5 10h-5z"/></svg>
-  </button>
-  <button class="btn round hide-sm" id="popout" data-act="popout" title="Float the script over other apps (beta)" aria-label="Float the script" hidden>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="11" y="11" width="7.5" height="5.5" rx="1" fill="currentColor" stroke="none"/></svg>
-  </button>
   <button class="btn round" data-act="edit" title="Edit the text (E)" aria-label="Edit the text">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>
   </button>
-  <button class="btn round hide-sm" id="narrate" data-act="narrate" title="Voiceover: add a video to talk over" aria-label="Voiceover: add a video to talk over">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="13" height="10" rx="2"/><path d="m7.5 7 3.5 2-3.5 2z" fill="currentColor"/><rect x="17" y="10" width="4" height="7" rx="2"/><path d="M15.5 15.5a3.5 3.5 0 0 0 7 0M19 19v2"/></svg>
+  <button class="btn round" id="dock-more" data-act="dock-menu" title="More" aria-label="More" aria-haspopup="menu">
+    <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
   </button>
-  <button class="btn round" id="record" data-act="record" title="Record yourself on camera (R)" aria-label="Record">
+  <button class="btn round" hidden id="record" data-act="record" title="Record yourself on camera (R)" aria-label="Record">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10.5 5-3v9l-5-3" stroke-linejoin="round"/><circle cx="9.5" cy="12" r="2.2" fill="#ff4d4d" stroke="none"/></svg>
   </button>
-  <button class="btn round" data-act="fullscreen" title="Full screen (F)" aria-label="Full screen">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
-  </button>
 </nav>
+<div id="dock-menu" class="glass pop-menu" role="menu" hidden>
+  <button role="menuitem" data-act="restart">Back to start <small>Home</small></button>
+  <button role="menuitem" data-act="mirror">Mirror for glass <small>M</small></button>
+  <button role="menuitem" data-act="fullscreen">Full screen <small>F</small></button>
+  <button role="menuitem" id="popout" data-act="popout" hidden>Float over other apps <small>beta</small></button>
+</div>
+<div id="rec-menu" class="glass pop-menu" role="menu" hidden></div>
 
 <div id="pip-note" hidden>
   <div><h1>Your script is in the floating window.</h1>
@@ -649,20 +664,28 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: 11.5px; background: r
 <div id="cam-setup" class="glass" aria-label="Camera setup">
   <div class="cseg" id="q-fmt" role="group" aria-label="Format"><button data-camfmt="wide" title="Landscape, for YouTube">16:9</button><button data-camfmt="short" title="Vertical, for YouTube Shorts, Reels and TikTok">9:16 Shorts</button><button data-camfmt="voice" title="Just your voice, no camera">🎙 Voice only</button></div>
   <button class="btn" data-act="setup-video" title="Load a video and record your voice over it, with the script on screen">Over a video…</button>
-  <select class="field q-cam-only" id="q-look" title="Colour look, baked into the video" aria-label="Look"></select>
   <select class="field q-cam-only" id="q-cam" title="Camera" aria-label="Camera"></select>
   <select class="field" id="q-mic" title="Microphone" aria-label="Microphone"></select>
   <label class="q-delay q-cam-only" title="If your voice comes after your lips move, set how late it is (ms) and every camera take is fixed when it's saved">Voice delay <input type="number" class="field" id="q-delay" step="10" min="-2000" max="2000"> ms</label>
-  <button class="btn q-cam-only" data-act="sync-check" title="Clap three times on camera and Prompter measures how late your voice is">Check sync</button>
   <button class="btn" id="q-rec" data-act="record" title="Start recording (R)"><span class="rec-dot"></span>Record</button>
   <button class="btn q-off" data-act="cam-off" title="Turn camera off" aria-label="Turn camera off"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
 </div>
 <div id="narr-wrap" hidden>
   <video id="narr-video" muted playsinline preload="auto"></video>
-  <div class="narr-bar"><input type="range" id="narr-seek" min="0" max="1000" value="0" step="1" aria-label="Position in the video" title="Drag to move through the video; the script follows"><span id="narr-name"></span><span id="narr-sec" hidden><button data-act="sec-prev" title="Previous section ([)" aria-label="Previous section">‹</button><b id="narr-sec-label"></b><button data-act="sec-next" title="Next section (])" aria-label="Next section">›</button><select id="narr-len" title="How much each take records"><option value="line">Record: line by line</option><option value="short">Record: short sections (~10s)</option><option value="long">Record: by script part (long ones split)</option><option value="whole">Record: whole video</option></select></span><button data-act="narr-auto" id="narr-auto" title="Listen to the video's voiceover and time the script to it" hidden>✨ Auto-time</button><button data-act="narr-play" id="narr-play" title="Watch the video without recording (P)">▶ Play</button><button data-act="narr-back" id="narr-back" title="Play your latest take over the video (B)" hidden>▶ Hear take</button><span id="narr-time">0:00</span><select id="narr-face" title="Record just your voice, or your face and voice together with the video"><option value="off">🎙 Voice only</option><option value="corner">📷 Voice + face, in a corner</option><option value="stacked">📷 Voice + face, 9:16 with face below</option></select><button data-act="narr-sound" id="narr-sound" title="Hear the video's own sound while you record (wear headphones)">Sound off</button><button data-act="narr-pick" title="Use a different video">Change</button><button data-act="narr-close" title="Remove the video">✕</button></div>
+  <div class="narr-bar"><span id="narr-sec" hidden><button data-act="sec-prev" title="Previous section ([)" aria-label="Previous section">‹</button><b id="narr-sec-label"></b><button data-act="sec-next" title="Next section (])" aria-label="Next section">›</button></span><button data-act="narr-play" id="narr-play" title="Watch the video without recording (P)">▶ Play</button><input type="range" id="narr-seek" min="0" max="1000" value="0" step="1" aria-label="Position in the video" title="Drag to move through the video; the script follows"><span id="narr-time">0:00</span><button data-act="narr-more" id="narr-more-btn" title="More" aria-label="More for this video" aria-haspopup="menu">⋯</button></div>
 </div>
 <input type="file" id="narr-file" accept="video/*" hidden>
 <input type="file" id="lut-file" accept=".cube" hidden>
+<div id="narr-more" class="glass pop-menu" role="menu" hidden>
+  <b id="narr-name"></b>
+  <label id="narr-len-row" hidden>Takes <select id="narr-len" title="How much each take records"><option value="line">Record: line by line</option><option value="short">Record: short sections (~10s)</option><option value="long">Record: by script part (long ones split)</option><option value="whole">Record: whole video</option></select></label>
+  <button role="menuitem" data-act="narr-auto" id="narr-auto" title="Listen to the video's voiceover and time the script to it" hidden>✨ Auto-time</button>
+  <button role="menuitem" data-act="narr-back" id="narr-back" title="Play your latest take over the video (B)" hidden>▶ Hear your take <small>B</small></button>
+  <button role="menuitem" data-act="narr-sound" id="narr-sound" title="Hear the video's own sound while you record (wear headphones)">Hear the video: off</button>
+  <button role="menuitem" data-act="narr-pick">Change video…</button>
+  <button role="menuitem" data-act="narr-close">Remove video</button>
+  <select id="narr-face" hidden title="Record just your voice, or your face and voice together with the video"><option value="off">🎙 Voice only</option><option value="corner">📷 Voice + face, in a corner</option><option value="stacked">📷 Voice + face, 9:16 with face below</option></select>
+</div>
 <div id="narr-menu" class="glass" role="menu" hidden>
   <button role="menuitem" data-act="narr-file">Choose a video file <small>stays on this computer</small></button>
   <button role="menuitem" data-act="narr-link">Paste a video link <small>video file or the page it's on</small></button>
@@ -746,12 +769,10 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: 11.5px; background: r
     <div class="slider"><div class="row"><span>Reading line</span><output id="o-guide"></output></div><input type="range" id="s-guide" min="12" max="70" step="1"></div>
     <div class="row"><span>Centre text</span><label class="toggle"><input type="checkbox" id="t-center"><i></i></label></div>
 
-    <div class="label">Prompting</div>
+    <div class="label">Reading</div>
     <div class="row"><span>Show reading line</span><label class="toggle"><input type="checkbox" id="t-guide"><i></i></label></div>
     <div class="row"><span>Fade words already read</span><label class="toggle"><input type="checkbox" id="t-dim"><i></i></label></div>
-    <div class="row"><span>3‑2‑1 countdown</span><label class="toggle"><input type="checkbox" id="t-countdown"><i></i></label></div>
     <div class="row"><span>Pace light<small style="display:block;color:var(--ui-mute);font-size:12px">In voice mode the reading line turns red when you speed up past your usual pace. It learns your pace as you read.</small></span><label class="toggle"><input type="checkbox" id="t-pace"><i></i></label></div>
-    <div class="row"><span>Enhance your voice<small style="display:block;color:var(--ui-mute);font-size:12px">On voiceovers and camera takes: removes noise, evens out your voice and sets podcast loudness. Your original is kept too.</small></span><label class="toggle"><input type="checkbox" id="t-enhance"><i></i></label></div>
     <div class="row"><span>Mirror horizontally</span><label class="toggle"><input type="checkbox" id="t-mirrorx"><i></i></label></div>
     <div class="row"><span>Flip vertically</span><label class="toggle"><input type="checkbox" id="t-mirrory"><i></i></label></div>
     <div class="row"><span>Auto-load new scripts</span><label class="toggle"><input type="checkbox" id="t-autoload"><i></i></label></div>
@@ -762,6 +783,9 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: 11.5px; background: r
         <option value="it-IT">Italiano</option><option value="pt-BR">Português</option><option value="nl-NL">Nederlands</option>
       </select>
     </div>
+
+    <div class="label" id="rec-settings">Recording</div>
+    <p class="muted" style="margin:-2px 0 6px;font-size:12px">Set these once on each computer. What to record (16:9, 9:16, voice, over a video) is on the Record button's ▾ menu.</p>
     <div class="row"><span>Microphone</span>
       <select class="field" id="s-mic" style="width:auto;max-width:210px;padding:7px 10px"><option value="">System default</option></select>
     </div>
@@ -769,9 +793,14 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: 11.5px; background: r
     <div class="row"><span>Camera</span>
       <select class="field" id="s-cam" style="width:auto;max-width:210px;padding:7px 10px"><option value="">Default camera</option></select>
     </div>
+    <div class="row"><span>Look<small style="display:block;color:var(--ui-mute);font-size:12px">Colour grade painted into camera takes. Load your own .cube LUT from the list.</small></span><select class="field" style="width:auto;max-width:210px;padding:7px 10px" id="q-look" title="Colour look, baked into the video" aria-label="Look"></select></div>
+    <div class="row"><span>Check your camera</span><button class="btn solid" data-act="cam-check" id="cam-check" style="height:34px">Turn camera on</button></div>
     <div class="row"><span>Voice delay<small style="display:block;color:var(--ui-mute);font-size:12px">If your voice comes after your lips move in camera takes, set how late it is and it's moved earlier. Try 100 at a time. Minus moves it later.</small></span>
       <span style="white-space:nowrap"><input type="number" class="field" id="s-delay" step="10" min="-2000" max="2000" style="width:84px;padding:7px 10px"> ms</span>
     </div>
+    <div class="row"><span>Measure the delay<small style="display:block;color:var(--ui-mute);font-size:12px">Clap three times on camera and Prompter sets Voice delay for you.</small></span><button class="btn solid" data-act="sync-check" style="height:34px">Check sync</button></div>
+    <div class="row"><span>Enhance your voice<small style="display:block;color:var(--ui-mute);font-size:12px">On voiceovers and camera takes: removes noise, evens out your voice and sets podcast loudness. Your original is kept too.</small></span><label class="toggle"><input type="checkbox" id="t-enhance"><i></i></label></div>
+    <div class="row"><span>3‑2‑1 countdown</span><label class="toggle"><input type="checkbox" id="t-countdown"><i></i></label></div>
     <div class="row" id="takes-folder-row"><span>Save takes to</span>
       <button class="btn solid" id="takes-folder" data-act="takes-folder" style="height:34px;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Choose folder…</button>
     </div>
@@ -1457,11 +1486,69 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
   const ICON_PLAY = '<path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/>';
   const ICON_PAUSE = '<rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/>';
   // The big Record button mirrors the small one's state (recording, counting in, or ready).
+  // Small pop-up menus (Record ▾, the bottom bar's ⋯ and the video's ⋯), placed beside the button that opened them.
+  function togglePop(sel, anchorSel, render, below) {
+    const m = $(sel), open = m.hidden;
+    $$(".pop-menu").forEach(x => (x.hidden = true));
+    if (!open) return;
+    render?.();
+    m.hidden = false;
+    const a = $(anchorSel).getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+    m.style.left = Math.max(8, Math.min(innerWidth - w - 8, a.left + a.width / 2 - w / 2)) + "px";
+    m.style.top = (below ? Math.min(innerHeight - h - 8, a.bottom + 8) : Math.max(8, a.top - h - 8)) + "px";
+  }
+  addEventListener("click", e => { if (!e.target.closest(".pop-menu, [data-act=rec-menu], [data-act=dock-menu], [data-act=narr-more]")) $$(".pop-menu").forEach(x => (x.hidden = true)); });
+  addEventListener("keydown", e => { if (e.key === "Escape") $$(".pop-menu").forEach(x => (x.hidden = true)); });
+  // Clicking an item in a menu runs it and closes the menu (the take length list stays open while you choose).
+  document.addEventListener("click", e => { const b = e.target.closest(".pop-menu > button"); if (b) setTimeout(() => b.closest(".pop-menu").hidden = true, 0); });
+  function renderRecMenu() {
+    const on = (k, v) => (k === v ? " on" : "");
+    const fmt = S.camFmt === "voice" ? "voice" : shortFmt() ? "short" : "wide", face = S.filmMe ? faceLayout() : "off";
+    $("#rec-menu").innerHTML = `<b>What to record</b>` + (narr
+      ? `<small>Over ${esc(narr.name)}</small>
+         <button role="menuitem" class="${on(face, "off")}" data-face="off">${face === "off" ? "✓ " : ""}Voice</button>
+         <button role="menuitem" class="${on(face, "corner")}" data-face="corner">${face === "corner" ? "✓ " : ""}Voice + face, corner</button>
+         <button role="menuitem" class="${on(face, "stacked")}" data-face="stacked">${face === "stacked" ? "✓ " : ""}Voice + face, 9:16</button>
+         ${scriptGroups.some(g => g.face != null) ? `<small>Your script's headings switch the camera on for "To camera" parts.</small>` : ""}
+         <hr><button role="menuitem" data-act="narr-pick">Choose another video…</button>
+         <button role="menuitem" data-act="narr-close">Record without the video</button>`
+      : `<small>With the camera</small>
+         <button role="menuitem" class="${on(fmt, "wide")}" data-recfmt="wide">${fmt === "wide" ? "✓ " : ""}16:9 landscape</button>
+         <button role="menuitem" class="${on(fmt, "short")}" data-recfmt="short">${fmt === "short" ? "✓ " : ""}9:16 Short</button>
+         <small>No camera</small>
+         <button role="menuitem" class="${on(fmt, "voice")}" data-recfmt="voice">${fmt === "voice" ? "✓ " : ""}Voice only</button>
+         <hr><button role="menuitem" data-act="setup-video">Over a video…</button>`)
+      + `<button role="menuitem" data-act="rec-settings">Camera, mic and voice delay…</button>`;
+  }
+  $("#rec-menu").addEventListener("click", async e => {
+    const f = e.target.closest("[data-recfmt]"), fc = e.target.closest("[data-face]");
+    if (f) {
+      if (recorder || recCountdown) return toast("Stop recording first.", null, 3000);
+      const was = S.camFmt; S.camFmt = f.dataset.recfmt; save();
+      if (S.camFmt === "voice") stopCam(); else { if (was === "voice") stopMic(); if (await startCam()) applyCamView(); }
+      applyCamView(); recBigUi();
+    }
+    if (fc) { const sel = $("#narr-face"); sel.value = fc.dataset.face; sel.dispatchEvent(new Event("change")); }
+  });
+  // The first time you record on this computer, Settings › Recording opens once so the camera, mic and voice delay get set.
+  function firstRecordSetup() {
+    if (store.get("recSetup", false)) return false;
+    store.set("recSetup", true);
+    openRecSettings();
+    toast("Check your mic, camera and voice delay once here, then press Record.", null, 8000);
+    return true;
+  }
+  function openRecSettings() { openDrawer("settings"); setTimeout(() => $("#rec-settings").scrollIntoView({ block: "start", behavior: "smooth" }), 250); }
+  // What Record will make, in words, from what's picked in the Record menu (or by the script's headings).
+  function recWhat() {
+    if (narr) return camTake() ? (faceLayout() === "stacked" ? "Record voice + face 9:16" : "Record voice + face") : "Record voice";
+    return S.camFmt === "voice" ? "Record voice" : S.camFmt === "short" ? "Record 9:16" : "Record video";
+  }
   function recBigUi() {
     const on = $("#record").classList.contains("on"), cam = camTake();
     $("#rec-big").classList.toggle("on", on);
-    $("#rec-big-label").textContent = on ? "Stop recording" : cam ? "Film me" : "Record voiceover";
-    $("#rec-big").title = on ? "Stop recording (R)" : cam ? "Film yourself with the video as a guide (R)" : "Record your voiceover (R)";
+    $("#rec-big-label").textContent = on ? "Stop recording" : recWhat();
+    $("#rec-big").title = on ? "Stop recording (R)" : recWhat() + " (R). The ▾ beside it picks what to record.";
   }
   new MutationObserver(recBigUi).observe($("#record"), { attributes: true, attributeFilter: ["class"] });
   function setPlayUi(counting) {
@@ -1541,11 +1628,13 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
   function goToPart(p) { const ps = parts(); goToSection(ps[Math.max(0, Math.min(ps.length - 1, p))][0]); }
   function syncSections() {
     const on = timed();
-    $("#narr-sec").hidden = !on; document.body.classList.toggle("timed", on);
+    $("#narr-sec").hidden = !on; $("#narr-len-row").hidden = !on; document.body.classList.toggle("timed", on);
     if (!on) return;
     narrSec = Math.max(0, Math.min(sections.length - 1, narrSec));
     const ps = parts(), p = partAt(narrSec), [a, b] = ps[p];
-    $("#narr-sec-label").textContent = `${p + 1} of ${ps.length} · ${clock(sections[a].start * 1000)}`;
+    const head = scriptGroups[sections[a].group]?.title.replace(/\[[^\]]*\]/g, "").replace(/^\s*\d+[.)]\s*/, "").trim();
+    $("#narr-sec-label").textContent = `${p + 1} of ${ps.length} · ${head || clock(sections[a].start * 1000)}`;
+    $("#narr-sec-label").title = `Starts at ${clock(sections[a].start * 1000)} in the video`;
     $("#narr-len").value = S.secLen;
     // The whole section you're on stays bright; in whole-video mode, the line.
     const bright = S.secLen === "whole" ? [narrSec, narrSec] : [a, b];
@@ -1618,7 +1707,7 @@ Tips: blank lines start new paragraphs. [Brackets] become stage cues that voice 
   }
   function applyNarrSound() {
     narrVideo.muted = !S.narrSound || camTake(); narrVideo.volume = 0.6;
-    $("#narr-sound").textContent = S.narrSound ? "Sound on" : "Sound off";
+    $("#narr-sound").textContent = S.narrSound ? "Hear the video: on" : "Hear the video: off";
   }  // "Film me": with a video loaded, Record films you on camera while the video plays muted as a guide.
   // Only the camera and mic go into the take; the guide video never does.
   // Voice + face: the take is the video itself with your face laid over it (a corner bubble, or below it for a 9:16 Short)
@@ -2045,7 +2134,7 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
   const voiceFmt = () => !narr && S.camFmt === "voice";
   function setCamSetup(on) {
     const voice = voiceFmt();
-    document.body.classList.toggle("cam-setup", !!(on && (voice ? micStream : camStream) && (!narr || camTake()) && !recorder));
+    document.body.classList.remove("cam-setup"); // the setup bar is gone: the Record menu and Settings › Recording replace it
     document.body.classList.toggle("voice-fmt", voice);
     applyCamView();
   }
@@ -2056,8 +2145,8 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
   $("#cam-setup").addEventListener("click", async e => {
     const f = e.target.closest("[data-camfmt]"); if (!f) return;
     const was = S.camFmt; S.camFmt = f.dataset.camfmt; save();
-    if (S.camFmt === "voice" && was !== "voice") { stopCam(); await openCamSetup(); }
-    else if (S.camFmt !== "voice" && was === "voice") { stopMic(); await openCamSetup(); }
+    if (S.camFmt === "voice" && was !== "voice") stopCam();
+    else if (S.camFmt !== "voice" && was === "voice") { stopMic(); await startCam(); }
     else applyCamView();
   });
   $("#q-look").addEventListener("change", e => {
@@ -3499,7 +3588,11 @@ The reply includes a "url" — share it with me.`;
       location.href = "mailto:?subject=" + encodeURIComponent("My Prompter link") + "&body=" + encodeURIComponent(body);
       markSaved();
     },
-    record: () => (recorder || recCountdown ? stopRec() : !narr && !document.body.classList.contains("cam-setup") && !camStream ? openCamSetup() : startRec()),
+    record: () => (recorder || recCountdown ? stopRec() : firstRecordSetup() || startRec()),
+    "rec-menu": () => togglePop("#rec-menu", "#rec-more", renderRecMenu),
+    "dock-menu": () => togglePop("#dock-menu", "#dock-more"),
+    "narr-more": () => togglePop("#narr-more", "#narr-more-btn", null, true),
+    "cam-check": async () => { if (camStream) { stopCam(); } else if (await startCam()) applyCamView(); $("#cam-check").textContent = camStream ? "Turn camera off" : "Turn camera on"; },
     "setup-video": () => { stopCam(); stopMic(); document.body.classList.remove("cam-setup", "voice-fmt"); $("#narr-link-form").hidden = true; $("#narr-menu").hidden = false; },
     narrate: () => { $("#narr-link-form").hidden = true; $("#narr-menu").hidden = !$("#narr-menu").hidden; },
     home: () => goHome(),
@@ -3545,6 +3638,7 @@ The reply includes a "url" — share it with me.`;
     "takes-save": saveAllTakes,
     "sync-check": syncCheck,
     "sync-cancel": endSync,
+    "rec-settings": () => openRecSettings(),
     "rv-short": () => { if (reviewing) makeShort(reviewing); },
     "rv-discard": () => { if (reviewing && confirm("Discard this take?" + (reviewing.inFolder ? " The file is removed from your folder too." : ""))) { discardTake(reviewing); closeReview(); } },
     // Retake records the same section again. A take's section number counts sections of the chosen length (a long section

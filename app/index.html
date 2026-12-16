@@ -2899,7 +2899,7 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
     renderTakes();
   });
   addEventListener("click", e => { if (takeMenu != null && !e.target.closest(".take-menu, [data-do=menu]")) { takeMenu = null; renderTakes(); } });
-  addEventListener("beforeunload", e => { if (recorder || takes.some(t => !t.saved) || (inlineEdit && inlineText() !== inlineEdit.base)) { e.preventDefault(); e.returnValue = ""; } });
+  addEventListener("beforeunload", e => { if (recorder || takes.some(t => !t.saved) || (inlineEdit && inlineText() !== inlineEdit.base) || Object.keys(unsaved).length) { e.preventDefault(); e.returnValue = ""; } });
 
   async function listCams() {
     if (!navigator.mediaDevices?.enumerateDevices) return;
@@ -2959,12 +2959,13 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
       if (e.status === 401) { store.set("rejected-key", key); setKey(""); toast("That key didn't work. Check you pasted the whole link.", null, 4000); }
     }
     setStatus(); renderList(); pollShorts();
+    if (online && Object.keys(unsaved).length) saveEdits();
   }
 
   // When the open script changes on the server (usually your AI revising it), swap it in without losing your place.
   let checkingUpdate = false, heldUpdate = 0;
   async function checkForUpdate() {
-    if (!current || current.local || checkingUpdate || editorOpen) return;
+    if (!current || current.local || checkingUpdate || editorOpen || unsaved[current.id]) return;
     const row = remote.find(s => s.id === current.id);
     const at = Number(row?.updated_at);
     if (!at || at <= Number(current.updated_at || 0)) return;
@@ -2974,8 +2975,8 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
     }
     checkingUpdate = true;
     try {
-      const id = current.id, { script } = await api("/" + encodeURIComponent(id));
-      if (current?.id !== id || editorOpen || playing || countdownTimer || recorder || recCountdown || reviewing) return;
+      const was = current, { script } = await api("/" + encodeURIComponent(was.id));
+      if (current !== was || editorOpen || playing || countdownTimer || recorder || recCountdown || reviewing) return;
       if (script.body === current.body && script.title === current.title) current.updated_at = script.updated_at; // our own save
       else applyUpdate(script);
     } catch {} finally { checkingUpdate = false; }
@@ -3008,8 +3009,57 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
     toast("This script was just updated.", () => undoUpdate(previous, script), 10000, "Undo");
   }
   async function saveBody(script, text) {
-    if (script.local) setLocal([{ ...script, body: text }, ...local().filter(s => s.id !== script.id)]);
-    else await api("/" + encodeURIComponent(script.id), { method: "PUT", body: JSON.stringify({ title: script.title, text }) });
+    if (script.local) return setLocal([{ ...script, body: text }, ...local().filter(s => s.id !== script.id)]);
+    await editSaved(script.id);
+    await putBody(script, text);
+  }
+  const putBody = (script, text) => api("/" + encodeURIComponent(script.id), { method: "PUT", body: JSON.stringify({ title: script.title, text }) });
+
+  // Done closes the editor straight away and the save follows behind. Until it lands the edit is also kept on this device,
+  // by script id, so a dropped connection or a reload can't lose it; sync() tries again every few seconds.
+  let unsaved = store.get("unsaved", {}), savingEdits = null;
+  const keepUnsaved = (id, u) => { if (u) unsaved[id] = u; else delete unsaved[id]; store.set("unsaved", unsaved); setStatus(); };
+  function saveEdits() {
+    savingEdits ||= pushEdits().finally(() => { savingEdits = null; setStatus(); });
+    setStatus();
+    return savingEdits;
+  }
+  // Anything else that writes a script waits for its last edit to land first.
+  async function editSaved(id) {
+    if (unsaved[id]) await saveEdits();
+    if (unsaved[id]) throw new Error("your last edit hasn't saved yet.");
+  }
+  async function pushEdits() {
+    for (const id of Object.keys(unsaved)) {
+      // Round again if it was edited once more while this was saving.
+      while (unsaved[id]) {
+        const u = unsaved[id];
+        try {
+          // Your AI may have revised it while you were typing, so don't overwrite that without asking.
+          const { script: latest } = await api("/" + encodeURIComponent(id));
+          if (latest.body !== u.serverBody && latest.body !== u.text) {
+            if (editorOpen || playing || countdownTimer || recorder || recCountdown || reviewing) break; // ask once you've stopped
+            if (!confirm("This script was changed while you were editing. Replace that version with yours?")) {
+              keepUnsaved(id, null);
+              if (current?.id === id) { const mine = { ...latest, body: u.text }; showBody(latest); toast("Showing the other version.", () => undoUpdate(mine, latest), 20000, "Use mine"); }
+              break;
+            }
+          }
+          if (latest.body !== u.text) await putBody(u, u.text);
+          if (unsaved[id] === u) keepUnsaved(id, null);
+          else if (unsaved[id]) unsaved[id].serverBody = u.text;
+        } catch (e) {
+          if (e.status === 404 && unsaved[id] === u) { // deleted somewhere else: the words are still yours
+            const copy = { id: "local-" + Date.now().toString(36), title: u.title, body: u.text, source: "this device", created_at: Date.now(), local: true };
+            setLocal([copy, ...local()]); keepUnsaved(id, null);
+            if (current?.id === id) { current = copy; store.set("last", copy.id); history.replaceState(null, "", location.pathname); }
+            toast("That script was deleted, so your edit is saved as a copy on this device.", null, 6000);
+          } else if (!u.told) { u.told = true; toast("Couldn't save your edit yet. It's kept on this device and Prompter will keep trying.", null, 6000); }
+          break;
+        }
+      }
+    }
+    renderList();
   }
   async function undoUpdate(previous, updated) {
     if (current?.id !== previous.id) return;
@@ -3033,14 +3083,15 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
     const l = local().find(s => s.id === id);
     if (l) return load(l);
     if (!key) return;
-    try { const { script } = await api("/" + encodeURIComponent(id)); load(script); }
+    const mine = unsaved[id]; // an edit still on its way is newer than the server's copy
+    try { const { script } = await api("/" + encodeURIComponent(id)); load(mine ? { ...script, body: mine.text } : script); }
     catch { toast("Couldn't load that script.", null, 3000); }
   }
 
   function setStatus() {
     const st = $("#status");
     st.className = "glass" + (voiceOn ? " listening" : online ? " live" : "");
-    $(".txt", st).textContent = voiceOn ? (playing ? "Listening" : "Paused") : wantVoice ? "Starting mic…" : online ? "Inbox live" : key ? "Reconnecting…" : "Not connected";
+    $(".txt", st).textContent = voiceOn ? (playing ? "Listening" : "Paused") : wantVoice ? "Starting mic…" : Object.keys(unsaved).length ? (savingEdits ? "Saving…" : "Not saved yet") : online ? "Inbox live" : key ? "Reconnecting…" : "Not connected";
   }
 
   const ago = t => {
@@ -3083,7 +3134,7 @@ void main() { vec3 c = clamp((texture(img, uv).rgb - lo) / (hi - lo), 0., 1.); o
     if (e.target.closest("[data-del]")) {
       if (!confirm("Delete this script?")) return;
       if (local().some(s => s.id === id)) setLocal(local().filter(s => s.id !== id));
-      else { try { await api("/" + encodeURIComponent(id), { method: "DELETE" }); remote = remote.filter(s => s.id !== id); } catch { toast("Couldn't delete.", null, 3000); } }
+      else { try { await api("/" + encodeURIComponent(id), { method: "DELETE" }); keepUnsaved(id, null); remote = remote.filter(s => s.id !== id); } catch { toast("Couldn't delete.", null, 3000); } }
       renderList(); return;
     }
     if (e.target.closest("[data-edit]")) { await open(id); openEditor(current); return; }
@@ -3141,7 +3192,7 @@ The reply includes a "url" — share it with me.`;
     let script;
     try {
       if (editing && !editing.local) {
-        await api("/" + encodeURIComponent(editing.id), { method: "PUT", body: JSON.stringify({ title, text: body }) });
+        await saveBody({ ...editing, title }, body);
         script = { ...editing, title, body };
       } else if (!editing && key && online) {
         const r = await api("", { method: "POST", body: JSON.stringify({ title, text: body, source: "pasted" }) });
@@ -3292,25 +3343,20 @@ The reply includes a "url" — share it with me.`;
     render(current.body || "", { animate: false });
     placeAt(at);
   }
-  async function finishInlineEdit() {
+  function finishInlineEdit() {
     const text = inlineText();
     if (!text) return toast("A script can't be empty.", null, 3000);
     if (text === inlineEdit.base) return cancelInlineEdit();
-    const script = { ...current, body: text };
-    try {
-      if (!current.local) {
-        // Your AI may have revised it while you were typing, so don't overwrite that without asking.
-        const { script: latest } = await api("/" + encodeURIComponent(current.id));
-        if (latest.body !== inlineEdit.serverBody && !confirm("This script was changed while you were editing. Replace that version with yours?")) return;
-      }
-      await saveBody(current, text);
-    } catch (e) { return toast("Couldn't save, so you're still editing: " + e.message, null, 5000); }
+    const { id, title, local: onDevice } = current, { serverBody } = inlineEdit;
+    if (onDevice) saveBody(current, text);
+    else keepUnsaved(id, { id, title, text, serverBody: unsaved[id]?.serverBody ?? serverBody });
     const i = caretWord() ?? inlineEdit.at;
     endInlineEdit();
-    current = script;
+    current = { ...current, body: text };
     render(text, { animate: false });
     placeAt(i);
-    renderList(); sync();
+    renderList();
+    if (!onDevice) saveEdits().then(sync);
   }
 
   // ---------- Text menu ----------
@@ -3434,6 +3480,7 @@ The reply includes a "url" — share it with me.`;
     const count = words.length;
     try {
       if (!previous.local) {
+        await editSaved(previous.id);
         const { script: latest } = await api("/" + encodeURIComponent(previous.id));
         if (latest.body !== previous.body) { toast("This script just changed, so nothing was altered. Try again in a moment.", null, 4000); return sync(); }
       }
